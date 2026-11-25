@@ -19,12 +19,10 @@ start index.html
 不用装任何东西，断网也能跑（GSAP 等依赖都在 `vendor/` 本地）。
 三套配色：`index.html` 冷白钴蓝 / `index-paper.html` 米白墨绿 / `index-night.html` 夜底薄荷。
 
-**改界面之后要重新构建**（三个 `index*.html` 是生成物，不要手改）：
+**`index*.html` 是生成物，不要手改。** 改 `src/` 之后：
 
-```bat
-cd 08-设计壳\行迹
-node src\_build.js        :: 或双击 build.cmd
-```
+- 在网页上改：什么都不用做，CI 会自动重建并提交到你的 PR
+- 在本地改：`cd 08-设计壳\行迹` → `node src\_build.js`（或双击 `build.cmd`）
 
 ---
 

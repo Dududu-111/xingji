@@ -1,9 +1,9 @@
 name: 检查生成文件
 
-# 目的：拦住"手改 index.html"和"改了 src 忘了构建"这两种最常见的团灭事故。
+# 兜底：合并进 main 之后再验一遍，防止绕过 PR 直接推、或者合并时把产物带旧了。
+# PR 阶段的「改了 src 忘构建」由 auto-build.yml 自动修，不在这里报红。
 
 on:
-  pull_request:
   push:
     branches: [main]
 
@@ -26,7 +26,7 @@ jobs:
         run: |
           if ! git diff --quiet -- index.html index-paper.html index-night.html; then
             echo "::error::index*.html 和 src/ 对不上。"
-            echo "要么是直接手改了产物，要么是改了 src/ 但忘了构建。"
+            echo "要么是直接手改了产物，要么是改了 src/ 但没让机器人构建。"
             git --no-pager diff --stat -- index.html index-paper.html index-night.html
             echo "本地修复：cd 08-设计壳/行迹 && node src/_build.js，把三个 index*.html 一起提交。"
             exit 1

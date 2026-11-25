@@ -11,7 +11,7 @@
 |---|---|---|
 | 发现问题、提建议、认领任务 | 开一个 **Issue** | 不用，手机也能开 |
 | 改文档 / 文案 / 数据表 | 在网页上点 ✏️ 改，GitHub 自动帮你开 **PR** | 不用 |
-| 改界面 / 样式 / 交互 | 本地改 `src/`，跑 `node src/_build.js`，提 **PR** | 要（Node.js + 编辑器） |
+| 改界面 / 样式 / 交互 | 网页上直接改 `src/`，提 **PR**（机器人自动构建）；老手也可本地改 | 不用，机器人替你构建 |
 
 **为什么不让大家直接改主分支（main）**：main 是"随时能拉出来演示的那一版"。5 个人同时直推，答辩前一天被谁改坏了，就没人说得清是哪一次改的。PR 的作用就是**把每一次改动变成一条可回退、可署名、可复查的记录**——顺便，你们要交的「贡献记录」和「修改对照表」就不用另外整理了。
 
@@ -58,7 +58,18 @@
 4. 分支名按 §4 的规则填，点 **Propose changes** → **Create pull request**
 5. 等队长合并。合并后你的名字会永久留在提交记录里（这就是贡献证明）
 
-### 3.2 本地改界面 / 代码（视觉 + 技术接口人）
+### 3.2 改界面 / 样式（两种做法，选一种）
+
+#### 3.2A 网页上改（视觉同学推荐，不装任何东西）
+
+1. 打开 `08-设计壳/行迹/src/_style.css`（或 `_app.js`）
+2. 右上角 **✏️** → 改 → **Create a new branch for this commit and start a pull request**
+3. 提 PR。**不用管 `index.html`** —— 机器人会自动重新生成并追加到你的 PR 里
+
+> 界面上的文案、地点名、门票价格都在 `src/_app.js` 的 `DATA` 里（第 53 行起），
+> 都是 `name: '青澳湾'`、`cost: 12` 这种一眼能看懂的行，改数字和引号里的字就行。
+
+#### 3.2B 本地改（技术接口人）
 
 ```bat
 git clone <仓库地址>
@@ -67,8 +78,7 @@ cd AI旅游规划项目\08-设计壳\行迹
 git switch -c style/day-card-spacing    :: 开自己的分支，别在 main 上改
 :: …… 改 src/ 里的文件 ……
 
-node src\_build.js                      :: 重新生成三个 index.html（或直接双击 build.cmd）
-node src\_build.js                      :: 构建失败会报错，别忽略
+node src\_build.js                      :: 本地也构建一遍（或双击 build.cmd）
 start index.html                        :: 浏览器打开，肉眼验一遍
 
 git add src index.html index-paper.html index-night.html
@@ -77,6 +87,8 @@ git push -u origin style/day-card-spacing
 ```
 
 推完回到网页，会看到一条黄色横幅 **Compare & pull request**，点它，写清"改了什么、为什么"，然后 **Create pull request**。
+
+> **本地构建是可选的**：只改 `src/`、把产物交给机器人也行，CI 会补。
 
 ### 3.3 内容与数据（40 个点位数据集）
 
@@ -120,7 +132,8 @@ content: 潮州片区 12 个点位补坐标
 
 这三个文件是 `src/` **生成出来的**（`_shell.html` + `_style.css` + `_app.js` 拼起来）。
 手改的话，下一个人一跑构建就全部覆盖，你的改动无声消失。
-**只改 `src/`，然后构建。** CI 会自动检查这件事，手改的 PR 会被打回。
+**只改 `src/`** —— 改了 `src/` 别管产物，机器人（`auto-build.yml`）会自动重建并提交到你的 PR；
+合并进 main 后还有一道 `check-build.yml` 兜底，手改产物的会被打回。
 
 ### ② 不要往仓库里放 APK、录屏、任何 >50MB 的文件
 

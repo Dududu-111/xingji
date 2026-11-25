@@ -1,0 +1,48 @@
+name: 自动构建
+
+# 谁改了 src/，机器人负责把三个 index*.html 重新生成并提交回你的分支。
+# 结果就是：**改样式的人可以全程在网页上改，不用在自己电脑上装 Node。**
+# （机器人自己提交的 commit 不会再触发一次 workflow，不会死循环）
+
+on:
+  pull_request:
+    paths:
+      - "08-设计壳/行迹/src/**"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    # 从 fork 来的 PR 没有写权限，跳过；组员在同一仓库开分支，不受影响
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: 从 src 重建
+        working-directory: 08-设计壳/行迹
+        run: node src/_build.js
+
+      - name: 有变化就提交回你的分支
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          if [[ -z "$(git status --porcelain)" ]]; then
+            echo "产物已是最新，无需提交"
+            exit 0
+          fi
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add 08-设计壳/行迹/index.html \
+                  08-设计壳/行迹/index-paper.html \
+                  08-设计壳/行迹/index-night.html
+          git commit -m "chore: 自动重建 index*.html"
+          git push origin "HEAD:$BRANCH"
