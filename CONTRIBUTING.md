@@ -81,7 +81,7 @@ git switch -c style/day-card-spacing    :: 开自己的分支，别在 main 上�
 node src\_build.js                      :: 本地也构建一遍（或双击 build.cmd）
 start index.html                        :: 浏览器打开，肉眼验一遍
 
-git add src index.html index-paper.html index-night.html
+git add src index.html index-night.html
 git commit -m "style: 单日卡片行距 18→20px"
 git push -u origin style/day-card-spacing
 ```
@@ -128,7 +128,7 @@ content: 潮州片区 12 个点位补坐标
 
 ## 5. 四条铁律
 
-### ① 不要手改 `index.html` / `index-paper.html` / `index-night.html`
+### ① 不要手改 `index.html` / `index-night.html`
 
 这三个文件是 `src/` **生成出来的**（`_shell.html` + `_style.css` + `_app.js` 拼起来）。
 手改的话，下一个人一跑构建就全部覆盖，你的改动无声消失。
