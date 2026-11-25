@@ -1,6 +1,6 @@
 name: 自动构建
 
-# 谁改了 src/，机器人负责把三个 index*.html 重新生成并提交回你的分支。
+# 谁改了 src/，机器人负责把两个 index*.html 重新生成并提交回你的分支。
 # 结果就是：**改样式的人可以全程在网页上改，不用在自己电脑上装 Node。**
 # （机器人自己提交的 commit 不会再触发一次 workflow，不会死循环）
 
@@ -42,7 +42,6 @@ jobs:
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add 08-设计壳/行迹/index.html \
-                  08-设计壳/行迹/index-paper.html \
                   08-设计壳/行迹/index-night.html
           git commit -m "chore: 自动重建 index*.html"
           git push origin "HEAD:$BRANCH"
