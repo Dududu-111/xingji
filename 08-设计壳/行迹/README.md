@@ -73,9 +73,7 @@
 ├── shots/              8 张成品截图（@2x，带机身外框）
 ├── shots-proof/        4 种窗口尺寸的整窗证明图（1440×900 / 1280×800 / 900×700 / 390×844）
 ├── src/                构建源：_shell.html + _style.css + _app.js + _v3.css/_v3.js + 三个脚本
-├── README.md
-├── tokens.md
-└── _img_sources.md     15 张图的来源站点与说明
+└── README.md
 ```
 
 ---

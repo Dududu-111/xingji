@@ -51,7 +51,7 @@
 
 ### 3.1 在网页上改一份文档（不装任何东西）
 
-1. 打开要改的文件，比如 `01-项目方案文档-v2.0.md`
+1. 打开要改的文件，比如 `README.md`
 2. 右上角 **铅笔图标 ✏️** → 直接改
 3. 拉到最下面 **Commit changes**，**不要**选 "Commit directly to main"，选中：
    **Create a new branch for this commit and start a pull request**
