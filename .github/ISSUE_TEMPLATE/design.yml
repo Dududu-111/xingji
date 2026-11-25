@@ -1,0 +1,56 @@
+name: 🎨 功能与界面建议
+description: 这里不好用、这里不好看、建议加/删什么
+title: "[建议] "
+labels: ["design"]
+body:
+  - type: dropdown
+    id: screen
+    attributes:
+      label: 涉及哪一屏
+      options:
+        - 计划（首屏 / 目的地卡）
+        - 行程（列表 / 详情）
+        - 单日详情（时间轴）
+        - 预算
+        - 导出 / 分享
+        - 对话与修改（diff 卡）
+        - 我的
+        - 整体动效 / 配色
+    validations:
+      required: true
+
+  - type: textarea
+    id: pain
+    attributes:
+      label: 现在哪里别扭
+      description: 说用户在什么情况下会卡住或看不懂，而不是"不好看"。
+      placeholder: 第一次打开的人不知道那三张卡可以点，因为没有可点的样子
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: 你建议怎么改
+      placeholder: 卡片右下角加一个淡的「＋」提示，hover 时抬起 2px
+    validations:
+      required: false
+
+  - type: dropdown
+    id: prio
+    attributes:
+      label: 优先级（你的判断）
+      options:
+        - P0 影响演示主链路，必须改
+        - P1 影响体验，有空就改
+        - P2 锦上添花，记录一下
+    validations:
+      required: true
+
+  - type: textarea
+    id: shot
+    attributes:
+      label: 参考图 / 截图
+      placeholder: 直接粘贴
+    validations:
+      required: false
