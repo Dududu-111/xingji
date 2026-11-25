@@ -24,11 +24,11 @@ jobs:
       - name: 对比 src 与 index*.html 是否一致
         working-directory: 08-设计壳/行迹
         run: |
-          if ! git diff --quiet -- index.html index-paper.html index-night.html; then
+          if ! git diff --quiet -- index.html index-night.html; then
             echo "::error::index*.html 和 src/ 对不上。"
             echo "要么是直接手改了产物，要么是改了 src/ 但没让机器人构建。"
-            git --no-pager diff --stat -- index.html index-paper.html index-night.html
-            echo "本地修复：cd 08-设计壳/行迹 && node src/_build.js，把三个 index*.html 一起提交。"
+            git --no-pager diff --stat -- index.html index-night.html
+            echo "本地修复：cd 08-设计壳/行迹 && node src/_build.js，把两个 index*.html 一起提交。"
             exit 1
           fi
-          echo "✅ 三个 index*.html 与 src/ 一致"
+          echo "✅ 两个 index*.html 与 src/ 一致"

@@ -56,7 +56,7 @@ const DATA = {
     title: '周末两日 · 南澳与潮州',
     sub: '11/22 周六 – 11/23 周日 · 2 人',
     hero: IMG.chaozhouNight,
-    heroK: '2 天 · 8 个点位',
+    heroK: '2 天 · 8 个地点',
     budget: 450,
     people: 2,
     days: [
@@ -115,7 +115,7 @@ const DATA = {
     title: '半日 · 汕头老城',
     sub: '11/22 周六 13:00–18:00 · 2 人',
     hero: IMG.xiaogongyuan,
-    heroK: '半天 · 5 个点位',
+    heroK: '半天 · 5 个地点',
     budget: 100,
     people: 2,
     days: [
@@ -151,7 +151,7 @@ const DATA = {
     title: '陪家长 · 潮州一日',
     sub: '11/23 周日 08:30–20:30 · 3 人',
     hero: IMG.guangjiBridge,
-    heroK: '1 天 · 6 个点位',
+    heroK: '1 天 · 6 个地点',
     budget: 250,
     people: 3,
     days: [
@@ -250,6 +250,9 @@ const S = {
   weatherGone: false,
   catOpen: {},
   menu: false,
+  mePage: null,
+  pal: null,
+  confirm: null,
   msgs: [],
   phase: 'open',          // open | ask | gen | done
   chips: COPY.chips.slice(),
@@ -259,6 +262,7 @@ const S = {
   stackOpen: false,
   stackPoint: null,
   miniOpen: false,
+  log: [],
   toastTimer: null,
   genTimer: null,
   busy: false
@@ -348,6 +352,7 @@ function moneyCard(d) {
 function header(opt) {
   opt = opt || {};
   const acts = opt.acts || '';
+  const dot = opt.dot ? '<i class="hd-dot" style="--ac:' + opt.dot + '"></i>' : '';
   return '<header class="hd"><div class="hd-row">' +
     (opt.back
       ? '<button class="iconbtn" data-act="back" aria-label="返回">' + I.back + '</button>'
@@ -355,15 +360,17 @@ function header(opt) {
     (opt.mid ? '<div class="brand"><b style="letter-spacing:.04em;font-size:13px;color:var(--muted)">' + esc(opt.mid) + '</b></div>' : '') +
     '<div class="hd-acts">' + acts +
       '<button class="iconbtn" data-act="menu" aria-label="更多">' + I.dots + '</button></div>' +
-    '</div>' + (opt.title ? '<div class="hd-title"><h1>' + esc(opt.title) + '</h1>' +
+    '</div>' + (opt.title ? '<div class="hd-title"><h1>' + dot + esc(opt.title) + '</h1>' +
       (opt.sub ? '<p class="num">' + esc(opt.sub) + '</p>' : '') + '</div>' : '') +
     (S.menu ? menuHTML() : '') + '</header>';
 }
 function menuHTML() {
+  const savedHere = S.stack[0] === 'trip' && (S.trips || []).some(t => t.id === (S.tripId || 'weekend'));
   const items = [
-    ['重新开始', 'reset', false],
+    ...(savedHere ? [['取消保存这份行程', 'trip-unsave', false]] : []),
     ['直接看成品行程', 'demo-trip', false],
-    ['演示网络失败', 'demo-fail', false]
+    ['演示网络失败', 'demo-fail', false],
+    ['关于行迹', 'about', false]
   ];
   return '<div class="menu' + (S.menu ? ' on' : '') + '" id="menu">' +
     items.map(it => '<button class="it" data-act="' + it[1] + '">' + it[0] + '</button>').join('') +
@@ -373,7 +380,10 @@ function menuHTML() {
 function syncTabbar(){
   const tb = $('#tabbar'); if (!tb) return;
   const tabs = [].slice.call(tb.querySelectorAll('.tb'));
-  tabs.forEach(x => x.classList.toggle('on', x.dataset.tab === S.tab && !S.stack.length));
+  const activeTab = S.tab === 'chat'
+    ? (S.stack.length ? 'trips' : '')
+    : S.tab;
+  tabs.forEach(x => x.classList.toggle('on', x.dataset.tab === activeTab));
   const on = tabs.filter(x => x.classList.contains('on'))[0];
   const pill = tb.querySelector('.pill');
   if (!pill) return;
@@ -414,7 +424,8 @@ function genHTML(m) {
     '<div class="gen-b">' + rows +
       '<div class="gen-bar">' + trackHTML(0) + '<div class="gen-meta"><span id="genPct2">0%</span>' +
       '<span id="genEta">还需 8 秒</span></div></div></div></div>' +
-    '<button class="btn btn-g btn-s" data-act="peek">先看已生成的</button>' +
+    '<div class="gen-acts"><button class="btn btn-g btn-s" data-act="peek">先看已生成的</button>' +
+    '<button class="gen-stop" data-act="gen-stop">停止</button></div>' +
     '</div></div>';
 }
 function resultHTML(m) {
@@ -447,7 +458,7 @@ function errHTML() {
     '<div class="err"><h4>' + I.warn + '连不上服务器</h4>' +
     '<p>行程已经存在本地，改动也还在。网络恢复后会自动同步，不会覆盖你在别处改的内容。</p>' +
     '<button class="btn btn-p" data-act="retry">重试一次</button></div>' +
-    '<div class="hint">上次同步 · 今天 09:07' + (trip() ? ' · 本地副本 ' + spotCount(trip()) + ' 个点位' : '') + '</div></div></div>';
+    '<div class="hint">上次同步 · 今天 09:07' + (trip() ? ' · 本地副本 ' + spotCount(trip()) + ' 个地点' : '') + '</div></div></div>';
 }
 function composerHTML(off) {
   return '<div class="composer' + (off ? ' off' : '') + '"><div class="box">' +
@@ -464,6 +475,15 @@ function viewChat() {
     '</div>';
 }
 
+/* 片区色：首屏卡、行程日卡、单日页、片区页共用同一份 */
+const AREA_C = { '南澳': '#C2543C', '潮州': '#1E5C4B', '汕头': '#8A6A2F' };
+function areaOf(s) {
+  const t = s || '';
+  for (const k in AREA_C) if (t.indexOf(k) >= 0) return k;
+  return '';
+}
+function areaAc(s) { return AREA_C[areaOf(s)] || 'var(--green)'; }
+
 /* ---------------- 屏 2：行程总览 ---------------- */
 function viewTrip() {
   const d = trip();
@@ -477,10 +497,11 @@ function viewTrip() {
   ];
   const warnCount = checks.filter(c => c[0] !== 'ok').length + ((S.weatherGone || d.days.length < 2) ? 0 : 1);
   const head = header({
+    back: true,
     acts: '<button class="iconbtn" data-act="export" aria-label="导出">' + I.share + '</button>'
   }) +
     '<div class="hero"><img src="' + d.hero + '" alt="">' +
-    '<div class="ov"></div><div class="badge">' + d.days.length + ' 天 · ' + spotCount(d) + ' 个点位</div>' +
+    '<div class="ov"></div><div class="badge">' + d.days.length + ' 天 · ' + spotCount(d) + ' 个地点</div>' +
     '<div class="tx"><h2>' + esc(d.title) + '</h2>' +
     '<p>' + esc(d.sub) + '</p></div></div>';
 
@@ -489,6 +510,7 @@ function viewTrip() {
 
   if (S.seg === 'timeline') {
     const tight = header({
+      back: true,
       acts: '<button class="iconbtn" data-act="export" aria-label="导出">' + I.share + '</button>'
     }) +
       '<div class="phead"><h2>' + esc(d.title) + '</h2>' +
@@ -511,34 +533,43 @@ function viewTrip() {
     '<button class="weather" data-act="weather"><svg viewBox="0 0 24 24">' +
     '<path d="M7 15a4 4 0 0 1 .6-8 5.5 5.5 0 0 1 10.3 1.6A3.5 3.5 0 0 1 17.5 15H7Z"/>' +
     '<path d="M9 18.5 8 21M13 18.5 12 21M17 18.5 16 21"/></svg>' +
-    '<div class="tx">D2 14:00–18:00 中雨 · 2 个室外点位</div>' +
+    '<div class="tx">D2 14:00–18:00 中雨 · 2 个室外地点</div>' +
     '<div class="go">改线</div></button>';
 
   const days = '<div class="daylist">' + d.days.map((day, i) => {
     const [a, b] = daySpan(i, d);
-    return '<button class="daycard" data-act="day" data-i="' + i + '">' +
+    return '<button class="daycard" data-act="day" data-i="' + i + '" style="--ac:' + areaAc(day.name) + '">' +
       '<div class="d">D' + (i + 1) + '</div>' +
       '<div class="tx"><b>' + esc(day.name) + '</b>' +
       '<span>' + esc(day.date + ' ' + day.week) + ' · ' + a + '–' + b + ' · ' +
-      rowsOf(i, d).filter(r => r.type === 'spot').length + ' 个点位</span></div>' +
+      rowsOf(i, d).filter(r => r.type === 'spot').length + ' 个地点</span></div>' +
       '<div class="amt">' + money(dayTotal(i, d)) + '</div>' +
       '<span class="ch">' + I.chev + '</span></button>';
   }).join('') + '</div>';
 
+  const saved = (S.trips || []).some(t => t.id === (S.tripId || 'weekend'));
+  const bar = '<div class="tripbar"><div class="tb-l"><b>人均 ' + money(total) + '</b>' +
+    '<span>' + d.people + ' 人 · ' + spotCount(d) + ' 个地点 · ' +
+    (left >= 0 ? '预算余 ' + money(left) : '超预算 ' + money(-left)) + '</span></div>' +
+    (saved
+      ? '<button class="btn-ghost btn-saved" data-act="goto-trips">已保存 · 去看</button>'
+      : '<button class="btn-dark" data-act="save-trip">确认这份行程</button>') + '</div>';
+
   return '<div class="view" data-view="trip">' + head + seg +
     moneyCard(d) + strip + weather +
-    '<div class="sect"><h2>行程</h2><span class="num">' + d.days.length + ' 天 · ' + spotCount(d) + ' 个点位</span></div>' +
+    '<div class="sect"><h2>行程</h2><span class="num">' + d.days.length + ' 天 · ' + spotCount(d) + ' 个地点</span></div>' +
     days +
-    '<div class="hint" style="padding:14px 16px 24px">数字由点位花费自动累加，改线或替换后即时重算。</div>' +
+    '<div class="hint" style="padding:14px 16px 10px">数字由地点花费自动累加，改线或替换后即时重算。</div>' +
+    bar +
     '</div>';
 }
 function emptyTrip() {
   return '<div class="view" data-view="trip">' + header({}) +
     '<div class="empty" style="height:calc(100% - 46px)">' +
-    '<svg class="rg" viewBox="0 0 96 96" fill="none"><circle cx="48" cy="48" r="46" stroke="#E2DFD8"/>' +
-    '<circle cx="48" cy="48" r="30" stroke="#EAE7E0" stroke-dasharray="3 5"/>' +
-    '<circle cx="48" cy="48" r="14" stroke="#CFD8D2"/>' +
-    '<path d="M48 41a5 5 0 0 1 5 5c0 4-5 8-5 8s-5-4-5-8a5 5 0 0 1 5-5Z" stroke="#2F6B4F" stroke-width="1.4"/></svg>' +
+    '<svg class="rg" viewBox="0 0 96 96" fill="none"><circle cx="48" cy="48" r="46" stroke="var(--line)"/>' +
+    '<circle cx="48" cy="48" r="30" stroke="var(--line-2)" stroke-dasharray="3 5"/>' +
+    '<circle cx="48" cy="48" r="14" stroke="var(--line)"/>' +
+    '<path d="M48 41a5 5 0 0 1 5 5c0 4-5 8-5 8s-5-4-5-8a5 5 0 0 1 5-5Z" stroke="var(--green)" stroke-width="1.4"/></svg>' +
     '<h3>还没有行程</h3><p>去对话里说一句就行，比如「周末去南澳」。<br>AI 会先问你一件事，然后排。</p>' +
     '<button class="btn btn-p" data-act="tab" data-tab="chat">去说一句</button></div></div>';
 }
@@ -552,21 +583,21 @@ function mapSVG(di) {
   });
   const path = pts.map((p, i) => (i ? 'L' : 'M') + p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join(' ');
   const roads = S.tripId === 'weekend' && di === 0
-    ? '<path d="M0 150 Q90 120 190 138 T370 120" stroke="#E3E0D8" stroke-width="1" fill="none"/>' +
-      '<path d="M60 200 Q80 120 150 60" stroke="#E3E0D8" stroke-width="1" fill="none"/>'
-    : '<path d="M0 70 Q120 60 200 92 T370 74" stroke="#E3E0D8" stroke-width="1" fill="none"/>' +
-      '<path d="M120 0 Q150 90 130 200" stroke="#E3E0D8" stroke-width="1" fill="none"/>';
+    ? '<path d="M0 150 Q90 120 190 138 T370 120" stroke="var(--map-road)" stroke-width="1" fill="none"/>' +
+      '<path d="M60 200 Q80 120 150 60" stroke="var(--map-road)" stroke-width="1" fill="none"/>'
+    : '<path d="M0 70 Q120 60 200 92 T370 74" stroke="var(--map-road)" stroke-width="1" fill="none"/>' +
+      '<path d="M120 0 Q150 90 130 200" stroke="var(--map-road)" stroke-width="1" fill="none"/>';
   const water = S.tripId === 'weekend' && di === 0
-    ? '<path d="M0 0H370V34C300 62 240 40 186 62 130 84 74 62 0 78Z" fill="#EAEDE8"/>'
-    : '<path d="M0 200V168c70-16 130 6 196-8s114-30 174-14v54Z" fill="#EAEDE8"/>';
-  const label = pts.map(p => '<text x="' + p.x + '" y="' + (p.y + 20) + '" font-size="8.5" fill="#6B7370" text-anchor="middle">' + esc(p.name.slice(0, 6)) + '</text>').join('');
-  const nodes = pts.map(p => '<g><circle cx="' + p.x + '" cy="' + p.y + '" r="8" fill="#fff" stroke="#2F6B4F" stroke-width="1.3"/>' +
-    '<text x="' + p.x + '" y="' + (p.y + 3) + '" font-size="8" fill="#2F6B4F" text-anchor="middle" font-weight="600">' + p.n + '</text></g>').join('');
-  const origin = '<g><circle cx="22" cy="176" r="5" fill="#1F2421"/><text x="32" y="179" font-size="8.5" fill="#1F2421">汕大</text></g>';
+    ? '<path d="M0 0H370V34C300 62 240 40 186 62 130 84 74 62 0 78Z" fill="var(--sea)"/>'
+    : '<path d="M0 200V168c70-16 130 6 196-8s114-30 174-14v54Z" fill="var(--sea)"/>';
+  const label = pts.map(p => '<text x="' + p.x + '" y="' + (p.y + 20) + '" font-size="8.5" fill="var(--map-ink)" text-anchor="middle">' + esc(p.name.slice(0, 6)) + '</text>').join('');
+  const nodes = pts.map(p => '<g><circle cx="' + p.x + '" cy="' + p.y + '" r="8" fill="#fff" stroke="var(--green)" stroke-width="1.3"/>' +
+    '<text x="' + p.x + '" y="' + (p.y + 3) + '" font-size="8" fill="var(--green)" text-anchor="middle" font-weight="600">' + p.n + '</text></g>').join('');
+  const origin = '<g><circle cx="22" cy="176" r="5" fill="var(--ink)"/><text x="32" y="179" font-size="8.5" fill="var(--ink)">汕大</text></g>';
   return '<svg viewBox="0 0 370 200" preserveAspectRatio="xMidYMid slice">' +
-    '<rect width="370" height="200" fill="#F2F0EB"/>' + water + roads +
-    '<path d="M22 176 ' + (pts.length ? 'L' + pts[0].x.toFixed(1) + ' ' + pts[0].y.toFixed(1) : '') + '" fill="none" stroke="#2F6B4F" stroke-width="1" stroke-dasharray="2 4" opacity=".38"/>' +
-    '<path d="' + path + '" fill="none" stroke="#2F6B4F" stroke-width="1.2" stroke-dasharray="4 4" opacity=".55"/>' +
+    '<rect width="370" height="200" fill="var(--map-land)"/>' + water + roads +
+    '<path d="M22 176 ' + (pts.length ? 'L' + pts[0].x.toFixed(1) + ' ' + pts[0].y.toFixed(1) : '') + '" fill="none" stroke="var(--green)" stroke-width="1" stroke-dasharray="2 4" opacity=".38"/>' +
+    '<path d="' + path + '" fill="none" stroke="var(--green)" stroke-width="1.2" stroke-dasharray="4 4" opacity=".55"/>' +
     nodes + label + origin + '</svg>';
 }
 function viewDay() {
@@ -577,7 +608,7 @@ function viewDay() {
   const spots = rs.filter(r => r.type === 'spot');
   const outdoor = spots.filter(r => !r.indoor).length;
   const head = '<div class="view" data-view="day" data-key="day' + di + '">' +
-    header({ back: true, title: day.name, sub: 'D' + (di + 1) + ' · ' + day.date + ' ' + day.week + ' · ' + a + '–' + b });
+    header({ back: true, dot: areaAc(day.name), title: day.name, sub: 'D' + (di + 1) + ' · ' + day.date + ' ' + day.week + ' · ' + a + '–' + b });
 
   const dayPicks = spots.map(r => PLACE[r.id] || r).filter(x => x && x.map);
   const map = '<div class="hm" style="margin:0 16px" id="mapwrap">' + handMap(dayPicks) +
@@ -585,7 +616,7 @@ function viewDay() {
     '<button class="zoom" data-act="mapzoom">展开地图</button></div>';
 
   const sum = '<div class="dsum"><div><div class="k">当天人均</div><div class="v num">¥' + dayTotal(di) + '</div></div>' +
-    '<div><div class="k">点位数</div><div class="v num">' + spots.length + '<small>个</small></div></div>' +
+    '<div><div class="k">地点数</div><div class="v num">' + spots.length + '<small>个</small></div></div>' +
     '<div><div class="k">室外</div><div class="v num">' + outdoor + '<small>处</small></div></div></div>';
 
   /* 时刻表：卡片挂在刻度上，空隙里补 30 分钟短刻度 */
@@ -593,20 +624,9 @@ function viewDay() {
   rs.forEach((r, i) => {
     tl += '<div class="trow ' + (r.type === 'transit' ? 'transit' : '') + '" data-row="' + r.rk + '">' +
       '<div class="tt-time">' + r.t + '</div>' +
-      '<div class="tt-body"><i class="knob ' + (r.type === 'spot' ? 'fill' : '') + '"></i>' +
+      '<div class="tt-body">' +
       (r.type === 'transit' ? transitHTML(r) : pcHTML(r, i)) +
       '</div></div>';
-    const next = rs[i + 1];
-    if (next) {
-      const gap = next.start - r.end;
-      if (gap >= 30) {
-        let t = Math.ceil(r.end / 30) * 30, n = 0;
-        while (t < next.start - 10 && n < 3) {
-          tl += '<div class="tk"><div class="l">' + fromMin(t) + '</div><div class="r"></div></div>';
-          t += 30; n++;
-        }
-      }
-    }
   });
   tl += '</div>';
   return head + map + sum + tl + '<div class="pb"></div></div>';
@@ -669,7 +689,7 @@ function viewRoute() {
         '<div style="font-size:11px;color:var(--muted);margin-top:4px">末班 21:30，后移后仍有 40 分钟余量</div></div>' +
         '<span class="tag">调整</span></div>' +
       '<div class="drow show" style="background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 13px 11px 15px">' +
-        '<div><span class="to">其余 ' + (rows - 3) + ' 个点位不动</span>' +
+        '<div><span class="to">其余 ' + (rows - 3) + ' 个地点不动</span>' +
         '<div style="font-size:11px;color:var(--muted);margin-top:4px">广济桥 · 牌坊街 · 老柯牛肉</div></div>' +
         '<span class="tag">保留</span></div>' +
     '</div>' +
@@ -738,7 +758,7 @@ function viewBudget() {
 function emptyBudget() {
   return '<div class="empty" style="height:calc(100% - 46px)">' +
     '<svg class="rg" viewBox="0 0 96 96" fill="none"><rect x="18" y="30" width="60" height="38" rx="8" stroke="#E2DFD8"/>' +
-    '<path d="M18 42h60" stroke="#E2DFD8"/><circle cx="66" cy="52" r="3" stroke="#2F6B4F"/></svg>' +
+    '<path d="M18 42h60" stroke="#E2DFD8"/><circle cx="66" cy="52" r="3" stroke="var(--green)"/></svg>' +
     '<h3>还没有可算的账</h3><p>等行程排出来，这里会按餐饮 / 交通 / 住宿 / 门票自动分类。</p>' +
     '<button class="btn btn-p" data-act="tab" data-tab="chat">去排一份</button></div>';
 }
@@ -780,7 +800,7 @@ function viewExport() {
     '<div class="xdays">' + d.days.map((day, i) => {
       const rs = rowsOf(i, d).filter(r => r.type === 'spot');
       return '<div class="xd"><div class="r1"><span class="d">D' + (i + 1) + '</span><span class="n">' + esc(day.name) + '</span></div>' +
-        '<div class="r2">' + esc(day.date) + ' · ' + rs.length + ' 点位 · ' + money(dayTotal(i, d)) + '</div>' +
+        '<div class="r2">' + esc(day.date) + ' · ' + rs.length + ' 地点 · ' + money(dayTotal(i, d)) + '</div>' +
         '<div class="r3">' + esc(rs.slice(0, 3).map(r => r.name).join(' · ')) + '</div></div>';
     }).join('') + '</div>' +
     '<div class="xqr">' + qrHTML() + '<div class="t"><b>扫码看只读行程</b><span>xingji.app/s/na-2d-8f3a</span></div></div>' +
@@ -797,7 +817,7 @@ function viewExport() {
 /* ---------------- 决策时间线 ---------------- */
 function timelineHTML() {
   const evs = [
-    ['11/21', '20:14', 'AI', 'ai', '提议', '第 1 版：3 天 12 个点位，人均 ¥520',
+    ['11/21', '20:14', 'AI', 'ai', '提议', '第 1 版：3 天 12 个地点，人均 ¥520',
       '周中也能挤出一天，先按最大值排'],
     ['11/21', '20:19', '我', 'human', '修改', '砍成 2 天，去掉汕头市区那天',
       '预算 450 收不住，先保南澳和潮州'],
@@ -805,12 +825,18 @@ function timelineHTML() {
       '来回 40 分钟，海滩看起来都一样'],
     ['11/21', '20:31', '系统', 'sys', '检测', '南澳末班 20:40，返程至少要留 95 分钟',
       '按第 2 版排下来 17:30 出发，21:05 到校'],
-    ['11/21', '20:47', 'AI', 'ai', '提议', '第 2 版：2 天 9 个点位，人均 ¥342',
+    ['11/21', '20:47', 'AI', 'ai', '提议', '第 2 版：2 天 9 个地点，人均 ¥342',
       '把住宿挪到南澳，第二天直接从汕头站走'],
     ['11/21', '20:52', '阿May', 'human', '通过', '定了，按第 2 版走',
       '住宿那晚确认了，两间房']
   ];
-  let html = '<div class="tl">';
+  let html = '';
+  if (S.log && S.log.length) {
+    html += '<div class="chglog"><b>本次改动</b>' +
+      S.log.map(x => '<div class="cl"><span class="tt">' + (x.t || '') + '</span>' +
+        '<span>' + esc(x.txt) + '</span></div>').join('') + '</div>';
+  }
+  html += '<div class="tl">';
   let lastDay = '';
   evs.forEach(e => {
     if (e[0] !== lastDay) { html += '<div class="tl-day">' + e[0] + '</div>'; lastDay = e[0]; }
@@ -959,8 +985,8 @@ function handMap(list) {
   });
   const dots = pins.map((it, k) => {
     const x = 6 + it.p.map[0] * 300, y = 10 + it.p.map[1] * 178;
-    return '<g><circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="8.2" fill="#fff" stroke="#B4402F" stroke-width="1.6"/>' +
-      '<text x="' + x.toFixed(1) + '" y="' + (y + 3.1).toFixed(1) + '" font-size="8.5" font-weight="700" fill="#B4402F" text-anchor="middle">' + (k + 1) + '</text></g>';
+    return '<g><circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="8.2" fill="#fff" stroke="var(--stamp)" stroke-width="1.6"/>' +
+      '<text x="' + x.toFixed(1) + '" y="' + (y + 3.1).toFixed(1) + '" font-size="8.5" font-weight="700" fill="var(--stamp)" text-anchor="middle">' + (k + 1) + '</text></g>';
   }).join('');
   return '<svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg">' +
     '<defs><filter id="rk" x="-10%" y="-10%" width="120%" height="120%">' +
@@ -969,7 +995,7 @@ function handMap(list) {
     '<rect width="320" height="200" style="fill:var(--map-land)"/>' +
     '<g filter="url(#rk)">' +
       '<path d="M-4 156 C 44 146, 78 168, 120 160 S 192 176, 228 166 S 296 184, 324 172 L324 204 L-4 204 Z" style="fill:var(--sea)"/>' +
-      '<path d="M-4 154 C 44 144, 78 166, 120 158 S 192 174, 228 164 S 296 182, 324 170" fill="none" stroke="#8FA79A" stroke-width="1" stroke-dasharray="3 4"/>' +
+      '<path d="M-4 154 C 44 144, 78 166, 120 158 S 192 174, 228 164 S 296 182, 324 170" fill="none" stroke="var(--map-hill)" stroke-width="1" stroke-dasharray="3 4"/>' +
       '<path d="M14 92 C 58 74, 90 100, 132 88 S 206 66, 268 80" fill="none" style="stroke:var(--map-road)" stroke-width="2.4"/>' +
       '<path d="M40 128 C 96 118, 140 128, 176 118 S 240 100, 296 112" fill="none" style="stroke:var(--map-road)" stroke-width="1.6"/>' +
       '<ellipse cx="70" cy="52" rx="46" ry="26" style="fill:var(--map-blob)" opacity=".85"/>' +
@@ -981,9 +1007,9 @@ function handMap(list) {
     '<text x="24" y="46" font-size="9" style="fill:var(--map-ink)" font-style="italic" font-family="Songti SC,serif">南澳岛</text>' +
     '<text x="150" y="24" font-size="9" style="fill:var(--map-ink)" font-style="italic" font-family="Songti SC,serif">潮州古城</text>' +
     '<text x="250" y="120" font-size="9" style="fill:var(--map-ink)" font-style="italic" font-family="Songti SC,serif">汕头市区</text>' +
-    (d ? '<path d="' + d + '" fill="none" stroke="#2F6B4F" stroke-width="1.5" stroke-dasharray="4 4" stroke-linecap="round" opacity=".8"/>' : '') +
-    '<circle cx="26" cy="143" r="3.4" fill="#1F2421"/>' +
-    '<text x="34" y="146.5" font-size="8" fill="#1F2421" font-weight="600">汕大</text>' +
+    (d ? '<path d="' + d + '" fill="none" stroke="var(--green)" stroke-width="1.5" stroke-dasharray="4 4" stroke-linecap="round" opacity=".8"/>' : '') +
+    '<circle cx="26" cy="143" r="3.4" fill="var(--ink)"/>' +
+    '<text x="34" y="146.5" font-size="8" fill="var(--ink)" font-weight="600">汕大</text>' +
     dots + '</svg>';
 }
 
@@ -1000,7 +1026,7 @@ function placeSheetHTML() {
       '<div class="as-scroll">' + pickListHTML() + '</div>' +
       '<div class="as-ft2">' +
         '<div class="as-sum"><b data-pickcount>' + S.picks.length + '</b><span>个地点已选</span></div>' +
-        '<button class="as-go" data-act="confirm-picks">确认 · 去排程 →</button>' +
+        '<button class="as-go" data-act="confirm-picks">确认 · 生成行程 →</button>' +
       '</div>' +
     '</div></div>';
 }
@@ -1023,23 +1049,7 @@ function pickListHTML() {
     }).join('') + '</div><div style="height:28px"></div>';
 }
 
-function viewMe() {
-  const rows = [
-    ['重新开始一个行程', 'reset'],
-    ['演示：网络失败', 'demo-fail'],
-    ['关于行迹', 'about']
-  ];
-  return '<div class="view" id="scroller">' +
-    '<div class="xhd"><div class="lg"><i></i><b>行迹</b></div>' +
-      '<div class="rt"><button class="iconbtn" data-act="menu" aria-label="更多">' + I.dots + '</button></div></div>' +
-    (S.menu ? menuHTML() : '') +
-    '<h1 class="h1">我的</h1>' +
-    '<p class="lede">汕大出发的周末行程，一句话排完。</p>' +
-    '<div class="as-rows" style="margin-top:18px">' + rows.map(r =>
-      '<button class="as-row" data-act="' + r[1] + '"><span class="nm">' + r[0] + '</span>' + I.chev + '</button>').join('') +
-    '</div>' +
-    '<div class="as-tip" style="margin-top:14px">行迹 · 汕大版 · 演示壳</div></div>';
-}
+
 
 function askSheetHTML() {
   if (!S.ask) return '';
@@ -1059,15 +1069,114 @@ function askSheetHTML() {
 }
 
 function initRails() {
-  if (!window.Draggable) return;
   document.querySelectorAll('.rails.drag:not([data-dr])').forEach(el => {
-    if (el.scrollWidth <= el.clientWidth + 4) return;
     el.setAttribute('data-dr', '1');
-    Draggable.create(el, {
-      type: 'scrollLeft', inertia: true, edgeResistance: .92,
-      dragClickables: true, allowNativeTouchScrolling: true,
-      cursor: 'grab', activeCursor: 'grabbing'
+    const wrap = el.querySelector(':scope > .railx');
+    const more = el.querySelector('.dest.more');
+    const maxS = () => Math.max(0, el.scrollWidth - el.clientWidth);
+    let id = null, sx = 0, sy = 0, sl0 = 0, over = 0, moved = 0, axis = 0, cool = 0;
+    let lx = 0, lt = 0, vx = 0, atEnd0 = false;
+    let mbQ = 0;
+    const setOver = v => {
+      over = v;
+      if (wrap) wrap.style.transform = v ? 'translateX(' + (-v).toFixed(1) + 'px)' : '';
+      if (more) more.classList.toggle('pull', v > 18);
+      if (window.__mbPlace && !mbQ) {
+        mbQ = requestAnimationFrame(() => {
+          mbQ = 0;
+          try { window.__mbPlace(); } catch (e) {}
+        });
+      }
+    };
+    const relax = () => {
+      if (!wrap) return;
+      wrap.style.transition = 'transform 560ms cubic-bezier(.25,.8,.3,1)';
+      wrap.style.transform = '';
+      if (window.__mbPlace && window.__mbPlace.follow) window.__mbPlace.follow(600);
+      if (more) more.classList.remove('pull');
+      setTimeout(() => {
+        if (!wrap) return;
+        wrap.style.transition = '';
+        wrap.style.willChange = '';
+        if (window.__mbPlace) { try { window.__mbPlace(); } catch (e) {} }
+      }, 580);
+      over = 0;
+    };
+    el.addEventListener('pointerdown', e => {
+      if (e.button || e.pointerType === 'touch' && el.scrollWidth <= el.clientWidth + 4) return;
+      id = e.pointerId; sx = e.clientX; sy = e.clientY; sl0 = el.scrollLeft; moved = 0; axis = 0;
+      lx = e.clientX; lt = performance.now(); vx = 0;
+      atEnd0 = el.scrollLeft >= maxS() - 6;
+      try { el.setPointerCapture(e.pointerId); } catch (_) {}
     });
+    el.addEventListener('pointermove', e => {
+      if (id !== e.pointerId) return;
+      const rb0 = el.getBoundingClientRect();
+      if (e.clientX < rb0.left - 80 || e.clientX > rb0.right + 80) { finish(e, false); return; }
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      if (!axis) {
+        if (Math.abs(dx) < 5 && Math.abs(dy) < 5) return;
+        axis = Math.abs(dx) > Math.abs(dy) ? 1 : 2;
+        if (axis === 2) { id = null; return; }         /* 竖向：交回页面滚动 */
+        if (wrap) wrap.style.transition = '';
+      }
+      if (axis !== 1) return;
+      if (wrap) wrap.style.willChange = 'transform';
+      moved = Math.max(moved, Math.abs(dx));
+      const m = maxS();
+      const dxc = Math.max(-140, Math.min(140, dx));   /* 单次位移夹住，鼠标甩出窗口时不会一跳到底 */
+      const want = sl0 - dxc;
+      const now = performance.now();
+      if (now - lt > 8) { vx = (e.clientX - lx) / (now - lt); lx = e.clientX; lt = now; }
+      if (want > m - 2) {                               /* 到头（2px 容差）：逐步变硬的橡皮筋 */
+        const d = Math.max(0, want - m + 2);
+        const cap = 128;
+        const t = Math.min(1, d / (cap * 1.25));
+        setOver(Math.min(cap, cap * (1 - Math.pow(1 - t, 1.9))));
+        if (el.scrollLeft !== m) el.scrollLeft = m;
+      } else {
+        if (over) setOver(0);
+        el.scrollLeft = Math.max(0, want);
+      }
+    });
+    const settle = () => {
+      if (over) setOver(0);
+      if (window.__mbPlace) { try { window.__mbPlace(); } catch (e) {} }
+      requestAnimationFrame(() => {
+        if (window.__mbPlace) { try { window.__mbPlace(); } catch (e) {} }
+      });
+    };
+    const finish = (e, allowOpen) => {
+      if (id !== e.pointerId) return;
+      const wasAxis = axis;
+      id = null;
+      if (wasAxis === 1 && moved > 8) el.setAttribute('data-block', '1');
+      const flick = vx < -0.35;                       /* 快速左推（继续往右滚）也算 */
+      if (allowOpen && wasAxis === 1 &&
+          (over > 34 || (atEnd0 && over > 18 && flick)) && cool < performance.now()) {
+        cool = performance.now() + 700;
+        if (more) more.classList.remove('pull');
+        if (wrap) { wrap.style.transition = 'transform 220ms ease-out'; wrap.style.transform = ''; }
+        setTimeout(() => {
+          if (wrap) { wrap.style.transition = ''; wrap.style.willChange = ''; }
+          setOver(0);
+        }, 60);
+        ACT3.more();
+        return;
+      }
+      if (wrap) wrap.style.willChange = '';
+      if (over) relax();
+      settle();
+    };
+    el.addEventListener('pointerup', e => finish(e, true));
+    window.addEventListener('pointerup', e => finish(e, true));
+    window.addEventListener('pointercancel', e => finish(e, false));
+    window.addEventListener('blur', () => { id = null; settle(); });
+    el.addEventListener('pointercancel', e => finish(e, false));
+    el.addEventListener('pointerleave', e => finish(e, false));
+    el.addEventListener('click', e => {
+      if (el.hasAttribute('data-block')) { e.stopPropagation(); e.preventDefault(); el.removeAttribute('data-block'); }
+    }, true);
   });
 }
 
@@ -1086,15 +1195,24 @@ function viewPlanTab() {
       '<div class="rt"><button class="pill-new" data-act="ai">' + I.plus + '新建行程</button></div></div>' +
     '<h1 class="h1">从这些开始逛逛</h1>' +
 
-    '<div class="rails drag hot">' + DEST.map((d, i2) => {
+    '<div class="rails drag hot"><div class="railx">' + DEST.map((d, i2) => {
       const arr = inArea(d.k);
       const money = arr.reduce((n, x) => n + (x.cost || 0), 0);
       const rot = [-2.2, 1.5, -1.1][i2];
-      return '<button class="dest noise" data-act="dest" data-v="' + d.k + '" style="--rot:' + rot + 'deg;animation-delay:' + (0.4 * i2) + 's">' +
-        '<div class="im"><img src="' + d.img + '" alt=""></div>' +
+      const spine = areaAc(d.nm);
+      return '<button class="dest noise" data-act="dest" data-v="' + d.k + '" style="--rot:' + rot + 'deg;--spine:' + spine + ';animation-delay:' + (0.4 * i2) + 's">' +
+        '<div class="im"><img src="' + d.img + '" alt="">' +
+          '<span class="go" data-act="area" data-v="' + d.k + '">看详情' + I.chev + '</span></div>' +
         '<div class="bd"><b>' + d.nm + '</b>' +
           '<span class="mt num">' + arr.length + ' 个地点 · 1 天 · 人均 ¥' + money + ' 起</span></div></button>';
-    }).join('') + '</div>' +
+    }).join('') +
+      '<button class="dest more" data-act="more" aria-label="查看更多地点">' +
+        '<span class="pl">' + I.plus + '</span>' +
+        '<b>查看更多</b>' +
+        '<span class="mt num">' + PLACES.length + ' 个地点</span></button>' +
+    '</div></div>' +
+    '<div class="mapband" aria-hidden="true">' +
+      '<svg xmlns="http://www.w3.org/2000/svg"></svg></div>' +
 
     (draft ? '<button class="draft" data-act="open-trip"><i class="dot"></i>' +
         '<span><b>继续上次的计划</b><em>' + draft + ' 个地点 · 还没存成行程</em></span>' + I.chev + '</button>' : '') +
@@ -1107,18 +1225,33 @@ function viewPlanTab() {
 
 function viewTrips() {
   const list = S.trips || [];
+  const edit = !!S.tripsEdit;
+  const card = (t, i) => {
+    if (edit && S.delAsk === i) {
+      return '<div class="triprow"><div class="delask">' +
+        '<b>删除「' + t.title + '」？</b>' +
+        '<span>删掉后只能回对话里重新生成。</span>' +
+        '<div class="acts"><button class="btn-ghost" data-act="trip-del-no">取消</button>' +
+        '<button class="btn-danger" data-act="trip-del-yes" data-v="' + i + '">删除</button></div></div></div>';
+    }
+    const inner = '<button class="tripcard" data-act="open-saved" data-v="' + i + '">' +
+      '<div class="im"><img src="' + t.img + '" alt=""></div>' +
+      '<div class="bd"><b>' + t.title + '</b>' +
+        '<span class="mt num">' + t.sub + '</span>' +
+        '<span class="mny num">人均 ¥' + t.money + '</span></div>' + I.chev + '</button>';
+    return edit
+      ? '<div class="triprow">' + inner + '<button class="tdel" data-act="trip-del" data-v="' + i + '">删除</button></div>'
+      : inner;
+  };
   return '<div class="view" id="scroller">' +
     '<div class="xhd"><div class="lg"><i></i><b>行迹</b></div>' +
-      '<div class="rt"><button class="iconbtn" data-act="menu" aria-label="更多">' + I.dots + '</button></div></div>' +
+      '<div class="rt">' +
+        (list.length ? '<button class="pill-new" data-act="trips-edit">' + (edit ? '完成' : '编辑') + '</button>' : '') +
+        '<button class="iconbtn" data-act="menu" aria-label="更多">' + I.dots + '</button></div></div>' +
     (S.menu ? menuHTML() : '') +
     '<h1 class="h1">我的行程</h1>' +
-    '<p class="lede">' + (list.length ? list.length + ' 份已确定' : '还没有确定的行程') + '</p>' +
-    (list.length ? list.map((t, i) =>
-      '<button class="tripcard" data-act="open-saved" data-v="' + i + '">' +
-        '<div class="im"><img src="' + t.img + '" alt=""></div>' +
-        '<div class="bd"><b>' + t.title + '</b>' +
-          '<span class="mt num">' + t.sub + '</span>' +
-          '<span class="mny num">人均 ¥' + t.money + '</span></div>' + I.chev + '</button>').join('')
+    '<p class="lede">' + (list.length ? list.length + ' 份已确定' + (edit ? ' · 点删除可移除' : '') : '还没有确定的行程') + '</p>' +
+    (list.length ? list.map(card).join('')
       : '<div class="empty2"><div class="ring"><i></i></div><b>还没有行程</b>' +
         '<p>在「计划」里挑几个地点，排好之后点保存。</p>' +
         '<button class="btn-dark" style="margin-top:16px;padding:0 22px" data-act="goto-plan">去计划</button></div>') +
@@ -1154,22 +1287,124 @@ function pickListHTML() {
     }).join('') + '</div><div style="height:28px"></div>';
 }
 
+/* ---------------- 我的：设置页 ---------------- */
+var BODY_PAL = null;
+function applyPal() {
+  var b = document.body;
+  if (!b) return;
+  if (BODY_PAL === null) BODY_PAL = b.getAttribute('data-palette') || '';
+  if (S.pal) b.setAttribute('data-palette', S.pal);
+  else if (BODY_PAL) b.setAttribute('data-palette', BODY_PAL);
+  else b.removeAttribute('data-palette');
+}
+function mePalName() {
+  var p = S.pal || (document.body ? (document.body.getAttribute('data-palette') || '') : '');
+  return p === 'night' ? '夜间' : '白色';
+}
+function meStat() {
+  var n = (S.trips || []).length;
+  var picks = (S.picks || []).length;
+  var d = S.plan || trip();
+  return { n: n, picks: picks, spots: d ? spotCount(d) : 0, money: d ? tripTotal(d) : 0 };
+}
+function srow(o) {
+  return '<button class="srow' + (o.danger ? ' danger' : '') + (o.plain ? ' plain' : '') + '"' +
+    (o.act ? ' data-act="' + o.act + '"' : '') +
+    (o.v != null && o.v !== '' ? ' data-v="' + o.v + '"' : '') +
+    (o.tab ? ' data-tab="' + o.tab + '"' : '') + '>' +
+    '<span class="nm' + (o.danger ? '' : '') + '">' + o.nm + '</span>' +
+    (o.val ? '<span class="val num">' + o.val + '</span>' : '') +
+    (o.chev === false ? '' : I.chev) + '</button>';
+}
 function viewMe() {
-  const rows = [
-    ['重新开始一个行程', 'reset'],
-    ['演示：网络失败', 'demo-fail'],
-    ['关于行迹', 'about']
-  ];
+  var st = meStat();
   return '<div class="view" id="scroller">' +
     '<div class="xhd"><div class="lg"><i></i><b>行迹</b></div>' +
-      '<div class="rt"><button class="iconbtn" data-act="menu" aria-label="更多">' + I.dots + '</button></div></div>' +
-    (S.menu ? menuHTML() : '') +
+      '<div class="rt"><button class="pill-new" data-act="ai">' + I.plus + '新建行程</button></div></div>' +
     '<h1 class="h1">我的</h1>' +
-    '<p class="lede">汕大出发的周末行程，一句话排完。</p>' +
-    '<div class="as-rows" style="margin-top:18px">' + rows.map(r =>
-      '<button class="as-row" data-act="' + r[1] + '"><span class="nm">' + r[0] + '</span>' + I.chev + '</button>').join('') +
+    '<div class="me-card">' +
+      '<div class="me-ava">汕</div>' +
+      '<div class="me-id"><b>汕大 · 周末规划中</b><span class="num">' +
+        (st.n ? '已存 ' + st.n + ' 个行程' : '还没有存过行程') +
+        (st.picks ? ' · ' + st.picks + ' 个待排地点' : '') + '</span></div>' +
     '</div>' +
-    '<div class="as-tip" style="margin-top:14px">行迹 · 汕大版 · 演示壳</div></div>';
+
+    '<div class="set-lbl">行程</div>' +
+    '<div class="set">' +
+      srow({ nm: '我的行程', val: st.n ? st.n + ' 个' : '空', act: 'tab', tab: 'trips' }) +
+      srow({ nm: '计划中的草稿', val: st.picks ? st.picks + ' 个地点' : '空', act: 'tab', tab: 'plan' }) +
+    '</div>' +
+
+    '<div class="set-lbl">偏好</div>' +
+    '<div class="set">' +
+      srow({ nm: '外观', val: mePalName(), act: 'me-page', v: 'appear' }) +
+    '</div>' +
+
+    '<div class="set-lbl">数据</div>' +
+    '<div class="set">' +
+      srow({ nm: '数据与存储', act: 'me-page', v: 'data' }) +
+    '</div>' +
+
+    '<div class="set-lbl">关于</div>' +
+    '<div class="set">' +
+      srow({ nm: '关于行迹', val: 'v2', act: 'me-page', v: 'about' }) +
+    '</div>' +
+
+    '<div class="as-tip" style="margin-top:20px">行迹 · 汕大版 · 演示壳</div>' +
+    '<div style="height:24px"></div></div>';
+}
+function viewMeSub() {
+  var p = S.mePage || 'about';
+  var t = p === 'appear' ? '外观' : p === 'data' ? '数据与存储' : '关于行迹';
+  var body = p === 'appear' ? meAppear() : p === 'data' ? meData() : meAbout();
+  return '<div class="view" id="scroller">' +
+    header({ back: true, mid: '我的' }) +
+    '<h1 class="h1">' + t + '</h1>' +
+    '<div class="me-sub-body">' + body + '</div>' +
+    '<div style="height:28px"></div></div>';
+}
+function meAppear() {
+  var cur = S.pal || (document.body ? (document.body.getAttribute('data-palette') || '') : '');
+  var opts = [['cold', '白色', '#CFDDEA', '#FFFFFF'], ['night', '夜间', '#0D1012', '#161A1D']];
+  return '<div class="set pal-set">' + opts.map(function (o) {
+    return '<button class="srow" data-act="pal" data-v="' + o[0] + '">' +
+      '<span class="sw" style="--a:' + o[2] + ';--b:' + o[3] + '"></span>' +
+      '<span class="nm">' + o[1] + '</span>' +
+      (cur === o[0] ? '<span class="tick">' + I.check + '</span>' : '') + '</button>';
+  }).join('') + '</div>' +
+    '<div class="as-tip" style="margin-top:14px">只影响这次演示，不改构建产物</div>';
+}
+function meData() {
+  var st = meStat();
+  var ask = S.confirm === 'reset';
+  return '<div class="set">' +
+    '<div class="srow plain"><span class="nm">已存行程</span><span class="val num">' + st.n + ' 个</span></div>' +
+    '<div class="srow plain"><span class="nm">待排地点</span><span class="val num">' + st.picks + ' 个</span></div>' +
+    '<div class="srow plain"><span class="nm">存储方式</span><span class="val num">演示版 · 不落盘</span></div>' +
+    '</div>' +
+    '<div class="set" style="margin-top:16px">' +
+      '<button class="srow" data-act="demo-fail"><span class="nm">演示网络失败</span>' + I.chev + '</button>' +
+    '</div>' +
+    '<div class="set danger-set" style="margin-top:16px">' +
+      (ask
+        ? '<div class="cfm"><p>' +
+          ((st.n || st.picks)
+            ? '会清掉 ' + st.n + ' 个已存行程' + (st.picks ? '、' + st.picks + ' 个待排地点' : '') + '，清完不能撤销。'
+            : '现在还没有存过东西，清空只会把首屏重置回初始状态。') +
+          '</p><div class="cfm-b">' +
+          '<button class="btn-ghost" data-act="reset-cancel">取消</button>' +
+          '<button class="btn-danger" data-act="reset">确定清空</button></div></div>'
+        : '<button class="srow danger" data-act="reset-ask"><span class="nm">重新开始（清空数据）</span>' + I.chev + '</button>') +
+    '</div>' +
+    '<div class="as-tip">清空后首屏回到「从这些开始逛逛」</div>';
+}
+function meAbout() {
+  return '<div class="set">' +
+    '<div class="srow plain"><span class="nm">版本</span><span class="val num">v2 · 演示</span></div>' +
+    '<div class="srow plain"><span class="nm">覆盖片区</span><span class="val">南澳 · 潮州 · 汕头</span></div>' +
+    '<div class="srow plain"><span class="nm">数据来源</span><span class="val">虚构</span></div>' +
+    '</div>' +
+    '<p class="lede" style="margin-top:16px">课程作业演示。照片只用于版式示意；价格、时刻、天气均为虚构，出行前请自行核对。</p>';
 }
 
 function askSheetHTML() {
@@ -1217,7 +1452,7 @@ function viewStart() {
       const money = arr.reduce((n, x) => n + (x.cost || 0), 0);
       return '<button class="dest noise' + (sel === d.k ? ' on' : '') + '" data-act="dest" data-v="' + d.k + '">' +
         '<div class="im"><img src="' + d.img + '" alt="">' +
-          '<span class="stamp red">' + spots + ' 个点</span>' +
+          '<span class="stamp red">' + spots + ' 个地点</span>' +
           (sel === d.k ? '<i class="tick">' + I.check + '</i>' : '') + '</div>' +
         '<div class="bd"><b>' + d.nm + '</b>' +
           '<span class="mt num">1 天 · 人均 ¥' + money + ' 起</span>' +
@@ -1243,7 +1478,7 @@ function viewPlan() {
       header({ acts:'', title:'我的行程' }) +
       '<div class="pick-empty paper" style="margin-top:16px">' +
         '<b>还是空的</b><p>去「挑地点」收几个地方，再回来排时间。<br>行迹只排顺序，不去替你决定去哪。</p>' +
-        '<button class="btn btn-p" data-act="tab" data-tab="explore" style="margin-top:14px;width:100%">去挑地点</button>' +
+        '<button class="btn btn-p" data-act="tab" data-tab="plan" style="margin-top:14px;width:100%">去挑地点</button>' +
       '</div><div style="height:110px"></div></div>';
   }
   const total = tripTotal(p), budget = p.budget, left = budget - total;
@@ -1270,13 +1505,13 @@ function viewPlan() {
                         : ['stop', '预算', '人均 ¥' + total + '，超了 ¥' + (-left)]);
   // 天气
   const rainDay = p.days.find(d => d.rows.some(r => r.type === 'spot' && !r.indoor && d.date === '11/23'));
-  checks.push(rainDay ? ['warn', '天气', '11/23 下午中雨，这天有 ' + rainDay.rows.filter(r => r.type === 'spot' && !r.indoor).length + ' 个室外点位']
+  checks.push(rainDay ? ['warn', '天气', '11/23 下午中雨，这天有 ' + rainDay.rows.filter(r => r.type === 'spot' && !r.indoor).length + ' 个室外地点']
                       : ['ok', '天气', '这两天都是多云，不用带伞']);
   const warn = checks.filter(c => c[0] !== 'ok').length;
 
   const dayHTML = d => '<div class="dseg paper noise"><div class="dh">' +
       '<span class="d num">' + d.id.toUpperCase() + '</span><span class="nm">' + d.name + '</span>' +
-      '<span class="ml num">' + d.date + ' ' + d.week + ' · ' + rowsOf(p.days.indexOf(d), p).filter(r => r.type === 'spot').length + ' 个点位</span></div>' +
+      '<span class="ml num">' + d.date + ' ' + d.week + ' · ' + rowsOf(p.days.indexOf(d), p).filter(r => r.type === 'spot').length + ' 个地点</span></div>' +
       '<div class="body">' + rowsOf(p.days.indexOf(d), p).map(r => {
         if (r.type === 'transit') {
           return '<div class="selrow tr"><span class="tm num">' + r.t + '</span>' +
@@ -1312,37 +1547,56 @@ function viewPlan() {
         '<div class="evi ' + c[0] + '" style="margin:6px 0"><i class="bar"></i><div class="tx"><b>' + c[1] + '</b><span>' + c[2] + '</span></div></div>').join('') + '</div>' : '') +
       '</div>' +
 
-    '<div class="sec"><b>行程</b><i>' + p.days.length + ' 天 · ' + pickList.length + ' 个点位</i></div>' +
+    '<div class="sec"><b>行程</b><i>' + p.days.length + ' 天 · ' + pickList.length + ' 个地点</i></div>' +
     p.days.map(dayHTML).join('') +
 
     '<div style="padding:0 16px 12px;display:flex;gap:9px">' +
-      '<button class="btn btn-s" data-act="tab" data-tab="explore" style="flex:1">继续挑地点</button>' +
+      '<button class="btn btn-s" data-act="tab" data-tab="plan" style="flex:1">继续挑地点</button>' +
       '<button class="btn btn-p" data-act="export" style="flex:1">导出分享</button></div>' +
     '<div style="height:112px"></div></div>';
 }
 
 /* ---------------- v3 交互 ---------------- */
 const ACT3 = {
-  'open-trip'(){ S.stack = ['plan']; render(); },
+  'open-trip'(){ S.stack.push('trip'); render(undefined, 'push'); },
+  'goto-trips'(){ S.tab = 'trips'; S.stack = []; closeAll(); render(undefined, 'tab'); },
+  'trips-edit'(){ S.tripsEdit = !S.tripsEdit; S.delAsk = -1; render(); },
+  'trip-del'(el){ S.delAsk = +el.dataset.v; render(); },
+  'trip-del-no'(){ S.delAsk = -1; render(); },
+  'trip-del-yes'(el){
+    (S.trips || []).splice(+el.dataset.v, 1); S.delAsk = -1;
+    if (!S.trips.length) S.tripsEdit = false;
+    render(); toast('已删除');
+  },
+  'trip-unsave'(){
+    const id = S.tripId || 'weekend';
+    const i = (S.trips || []).findIndex(t => t.id === id);
+    S.tab = 'trips'; S.stack = []; S.tripsEdit = true; S.delAsk = i;
+    render(undefined, 'tab');
+  },
   'goto-plan'(){ S.tab = 'plan'; render(); },
   'save-trip'(){
     const d = trip(); if (!d) { toast('先排一份行程'); return; }
     S.trips = S.trips || [];
     const areas = [...new Set(S.picks.map(id => PLACE[id] && PLACE[id].area).filter(Boolean))];
-    const title = (d.days.length === 1 ? '一日' : d.days.length === 2 ? '两日' : '三日') + ' · ' + areas.join('、');
-    S.trips.unshift({ title: title,
+    const title = areas.length
+      ? (d.days.length === 1 ? '一日' : d.days.length === 2 ? '两日' : '三日') + ' · ' + areas.join('、')
+      : d.title;
+    S.trips.unshift({ id: S.tripId || 'weekend', title: title,
       sub: d.days.length + ' 天 · ' + spotCount(d) + ' 个地点 · 2 人',
       money: tripTotal(d), img: IMG.chaozhouNight });
     S.tab = 'trips'; S.stack = []; render(); toast('已存进「行程」');
   },
-  'open-saved'(){ S.stack = ['plan']; S.tab = 'trips'; render(); },
+  'open-saved'(el){ const t = (S.trips || [])[+el.dataset.v]; if (t && t.id) S.tripId = t.id;
+    S.stack.push('trip'); render(undefined, 'push'); },
   'open-picker'(){ S.pickSheet = true; render(); },
   'close-picker'(){ S.pickSheet = false; render(); },
   'confirm-picks'(){ if (!S.picks.length) { toast('先挑至少一个地点'); return; } S.pickSheet = false; scheduleTrip(); S.stack = ['plan']; render(); },
   'confirm-picks'(){ if (!S.picks.length) { toast('先挑至少一个地点'); return; } S.pickSheet = false; scheduleTrip(); S.stack = ['plan']; render(); },
   about(){ toast('课程作业演示：数据为虚构，照片见 README'); },
   dest(el){ S.pv = el.dataset.v; S.pickSheet = true; render(); },
-  ask(){ S.ask = true; render(); setTimeout(()=>{ const i=document.getElementById('asq'); if(i) i.focus(); },140); },
+  more(){ S.pv = null; S.pickSheet = true; render(); },
+  ask(el){ dropOpen(el, 'chat'); },
   askclose(){ S.ask = false; render(); },
   askpick(el){ S.ask = false; S.pv = el.dataset.v; render(false,'tab');
     setTimeout(()=>{ const e=document.getElementById('plist'); if(e) e.scrollIntoView({behavior:'smooth',block:'start'}); },80); },
@@ -1379,7 +1633,7 @@ const ACT3 = {
   },
   checks(){ S.checksOpen = !S.checksOpen; render(); },
   mapzoom(){ toast('演示版没接高德，这是一张手绘图'); },
-  ai(){ S.tab = 'chat'; S.stack = []; closeAll(); render(undefined, 'tab'); },
+  ai(el){ dropOpen(el, 'chat'); },
   point(el){
     const id = el.dataset.v, p = S.plan || trip();
     if (!p) return;
@@ -1387,7 +1641,20 @@ const ACT3 = {
       if (p.days[i].rows.some(r => r.type === 'spot' && r.id === id)) { S.dayIndex = i; S.stack = ['day']; render(); return; }
     }
   },
-  reset(){ S.picks = []; S.plan = null; S.tripId = null; S.tab = 'explore'; S.stack = []; S.menu = false; render(); },
+  area(el){ S.area = el.dataset.v; S.stack.push('area'); render(undefined, 'push'); },
+  'area-add'(el){
+    const k = el.dataset.v || S.area;
+    PLACES.filter(p => p.area === k).forEach(p => { if (S.picks.indexOf(p.id) < 0) S.picks.push(p.id); });
+    scheduleTrip(); S.pv = k; S.stack = []; S.tab = 'plan'; render(undefined, 'tab');
+    toast('已加入 ' + k + ' 这一片');
+  },
+  'area-pick'(el){ S.pv = el.dataset.v || S.area; S.pickSheet = true; S.stack = []; S.tab = 'plan'; render(undefined, 'tab'); },
+  'me-page'(el){ S.mePage = el.dataset.v; S.confirm = null; S.stack.push('me-sub'); render(undefined, 'push'); },
+  pal(el){ S.pal = el.dataset.v || null; applyPal(); render(); },
+  'reset-ask'(){ S.confirm = 'reset'; render(); },
+  'reset-cancel'(){ S.confirm = null; render(); },
+  reset(){ S.picks = []; S.plan = null; S.tripId = null; S.trips = []; S.confirm = null; S.mePage = null;
+    S.stack = []; S.tab = 'plan'; S.menu = false; render(undefined, 'tab'); toast('已清空，重新开始'); },
   export(){ if (!S.plan && !trip()) { toast('先排一份行程再导出'); return; } S.stack = ['export']; render(); }
 };
 function pickbarHTML() { return ''; }
@@ -1446,54 +1713,249 @@ function placeSheetHTML() {
       '<div class="as-scroll">' + pickListHTML() + '</div>' +
       '<div class="as-ft2">' +
         '<div class="as-sum"><b data-pickcount>' + S.picks.length + '</b><span>个地点已选</span></div>' +
-        '<button class="as-go" data-act="confirm-picks">确认 · 去排程 →</button>' +
+        '<button class="as-go" data-act="confirm-picks">确认 · 生成行程 →</button>' +
       '</div>' +
     '</div></div>';
 }
 
 /* 手绘路线：卡片之间用虚线连起来，线条随轮播一起滚动 */
+/* MAPBAND:START */
+/* ================= 首屏手绘地图：三张卡的引道汇入一条贯通主干道 ================= */
+var MAPSEED = 20261107;
+
+function mapRnd(seed) {
+  var s = (seed | 0) || 1;
+  return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+}
+
+function f1(n) { return (Math.round(n * 10) / 10).toFixed(1); }
+
+/* 过点平滑（水平抖动 → 手绘线感） */
+function mapSmooth(pts) {
+  var d = 'M' + f1(pts[0][0]) + ' ' + f1(pts[0][1]);
+  for (var i = 1; i < pts.length; i++) {
+    var p = pts[i - 1], q = pts[i], mx = (p[0] + q[0]) / 2;
+    d += 'C' + f1(mx) + ' ' + f1(p[1]) + ' ' + f1(mx) + ' ' + f1(q[1]) + ' ' + f1(q[0]) + ' ' + f1(q[1]);
+  }
+  return d;
+}
+
+/* Catmull-Rom 转三次贝塞尔：过点且切向自然，用于引道 */
+function mapSpline(pts) {
+  var d = 'M' + f1(pts[0][0]) + ' ' + f1(pts[0][1]);
+  for (var i = 0; i < pts.length - 1; i++) {
+    var p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+    var c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
+    var c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
+    d += 'C' + f1(c1x) + ' ' + f1(c1y) + ' ' + f1(c2x) + ' ' + f1(c2y) + ' ' + f1(p2[0]) + ' ' + f1(p2[1]);
+  }
+  return d;
+}
+
+/* ---------------- 画地图 ---------------- */
 /* HANDROUTE */
 function paintRoute() {
   var rail = document.querySelector('.rails.drag');
-  if (!rail) return;
-  var cards = [].slice.call(rail.querySelectorAll('.dest'));
-  if (cards.length < 2) return;
-  var old = rail.querySelector('.hr');
-  if (old) old.remove();
+  var band = document.querySelector('.mapband');
+  if (!rail || !band) return;
+  var svg = band.querySelector('svg');
+  if (!svg) return;
+  var cards = [].slice.call(rail.querySelectorAll('.dest:not(.more)'));
 
-  var w = rail.scrollWidth, h = rail.clientHeight;
-  var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('class', 'hr');
-  svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
-  svg.setAttribute('width', w);
-  svg.setAttribute('height', h);
-  svg.setAttribute('aria-hidden', 'true');
+  var W = band.offsetWidth || 402;
+  var H = band.offsetHeight || 72;
+  var yT = Math.round(H / 2);
+  /* 主干道按整条轨道的长度铺满：卡片滑动时路面 1:1 跟着走，支路在路面上滑行 */
+  var PW = Math.max(rail.scrollWidth || W, W);
+  var rnd = mapRnd(MAPSEED);
 
-  var base = rail.getBoundingClientRect().left;
-  var top = rail.getBoundingClientRect().top;
-  var pts = cards.map(function (c) {
-    var r = c.getBoundingClientRect();
-    return { x: r.left - base + r.width / 2, y: r.top - top + r.height - 10 };
+  var pts = [], x = -48, ph = rnd() * 6;
+  while (x < PW + 220) {
+    pts.push([x, yT + Math.sin((x + ph) / 52) * 2.2 + (rnd() - 0.5) * 1.0]);
+    x += 28 + rnd() * 16;
+  }
+  var TRUNK = mapSmooth(pts);
+
+  /* 每张卡一条引道：从卡底下来，向右斜插并入主干道 */
+  var spurG = '';
+  cards.forEach(function () {
+    spurG += '<path class="c-shadow sp-sh" d="" stroke-width="11.4"/>' +
+      '<path class="c-ink sp-ink" d="" stroke-width="9.6"/>' +
+      '<path class="c-road sp-rd" d="" stroke-width="6.8"/>' +
+      '<path class="c-lane2 sp-ln" d=""/>';
   });
 
-  var d = '';
-  for (var i = 0; i < pts.length - 1; i++) {
-    var a = pts[i], b = pts[i + 1];
-    var midY = Math.max(a.y, b.y) + 26;
-    d += 'M' + a.x + ' ' + a.y + ' Q' + ((a.x + b.x) / 2) + ' ' + midY + ' ' + b.x + ' ' + (b.y - 26) + ' ';
+  svg.innerHTML =
+    '<defs><clipPath id="mbClip" clipPathUnits="userSpaceOnUse">' +
+      '<rect x="-1" y="-80" width="' + f1(W + 2) + '" height="' + f1(H + 160) + '"/></clipPath></defs>' +
+    '<g clip-path="url(#mbClip)">' +
+      '<g class="g-way grow">' + spurG + '</g>' +
+      '<g class="g-trunk grow"><g id="mbShift">' +
+        '<path class="c-shadow" d="' + TRUNK + '" stroke-width="15.4" transform="translate(0 1.1)"/>' +
+        '<path class="c-ink" d="' + TRUNK + '" stroke-width="14.5"/>' +
+        '<path class="c-road" d="' + TRUNK + '" stroke-width="11.6"/>' +
+        '<path class="c-lane" d="' + TRUNK + '" stroke-width="1.2"/>' +
+      '</g></g>' +
+    '</g>';
+
+  var bb = band.getBoundingClientRect();
+  var k = (bb.width / W) || 1;
+  var shift = svg.querySelector('#mbShift');
+  var sp = {
+    sh: [].slice.call(svg.querySelectorAll('.sp-sh')),
+    ink: [].slice.call(svg.querySelectorAll('.sp-ink')),
+    rd: [].slice.call(svg.querySelectorAll('.sp-rd')),
+    ln: [].slice.call(svg.querySelectorAll('.sp-ln'))
+  };
+
+  /* 每张卡在「内容坐标」里的横向中心与底边高度：一旦排好版就不变，
+     与滚动/越界位移无关，取一次即可。 */
+  var base = cards.map(function (c) {
+    var r = c.getBoundingClientRect();
+    return {
+      /* 内容坐标 = 屏幕坐标 + 当前滚动量（此时 .railx 尚未被位移） */
+      cx: (r.left - bb.left) / k + (r.width / k) / 2 + (rail.scrollLeft || 0),
+      sy: (r.bottom - bb.top) / k - 6
+    };
+  });
+
+  /* 唯一坐标源：scrollLeft + .railx 当前的 translateX（越界位移，含回弹动画的中间值） */
+  function readShift() {
+    var sx = 0;
+    var wrapEl = rail.querySelector(':scope > .railx');
+    if (wrapEl) {
+      var m = getComputedStyle(wrapEl).transform;
+      if (m && m !== 'none') {
+        var mt = m.match(/matrix\(([^)]+)\)/);
+        if (mt) sx = -parseFloat(mt[1].split(',')[4]) || 0;
+      }
+    }
+    return { sl: (rail.scrollLeft || 0) + sx, over: sx };
   }
 
-  var ns = 'http://www.w3.org/2000/svg';
-  var path = document.createElementNS(ns, 'path');
-  path.setAttribute('d', d);
-  path.setAttribute('fill', 'none');
-  path.setAttribute('stroke', 'rgba(22,83,200,.34)');
-  path.setAttribute('stroke-width', '1.6');
-  path.setAttribute('stroke-dasharray', '5 5');
-  path.setAttribute('stroke-linecap', 'round');
-  svg.appendChild(path);
+  function place() {
+    var st = readShift();
+    if (shift) shift.setAttribute('transform', 'translate(' + -st.sl + ' 0)');
+    for (var i = 0; i < cards.length && i < sp.ink.length; i++) {
+      var cx = base[i].cx - st.sl;
+      var sy = base[i].sy;
+      var d = mapSpline([
+        [cx, sy],
+        [cx + 1.2, sy + 16],
+        [cx + 7, yT - 19],
+        [cx + 34, yT - 3],
+        [cx + 70, yT]
+      ]);
+      sp.sh[i].setAttribute('d', d);
+      sp.ink[i].setAttribute('d', d);
+      sp.rd[i].setAttribute('d', d);
+      if (sp.ln[i]) sp.ln[i].setAttribute('d', d);
+    }
+  }
 
-  rail.appendChild(svg);
+  /* 回弹/收尾期间（有 transition 时）逐帧跟随，动画一帧都不脱节 */
+  var followLoop = 0, followEnd = 0;
+  place.follow = function (ms) {
+    if (followLoop) cancelAnimationFrame(followLoop);
+    var until = performance.now() + (ms || 0);
+    var step = function () {
+      followLoop = 0;
+      try { place(); } catch (e) {}
+      if (performance.now() < until) followLoop = requestAnimationFrame(step);
+    };
+    step();
+  };
+  place();
+  /* 手写拖动会在最右额外拉出一段（.railx 的 translateX），此时 scrollLeft 不变、
+     不会触发 scroll 事件；把它暴露给 initRails，让支路跟着卡片一起走。 */
+  window.__mbPlace = place;
+
+  if (rail._mScroll) rail.removeEventListener('scroll', rail._mScroll);
+  var queued = 0;
+  rail._mScroll = function () {
+    if (queued) return;
+    queued = requestAnimationFrame(function () { queued = 0; place(); });
+  };
+  rail.addEventListener('scroll', rail._mScroll, { passive: true });
+
+  if (!paintRoute._rz) {
+    paintRoute._rz = true;
+    var q2 = 0;
+    window.addEventListener('resize', function () {
+      if (q2) return;
+      q2 = requestAnimationFrame(function () {
+        q2 = 0;
+        try { paintRoute(); } catch (e) {}
+      });
+    }, { passive: true });
+  }
+}
+/* MAPBAND:END */
+
+
+/* ---------------- 片区详情 ---------------- */
+const AREA_INFO = {
+  '\u5357\u6fb3': {
+    nm: '\u5357\u6fb3\u73af\u5c9b', img: IMG.qingAoBay,
+    desc: '\u8de8\u6d77\u5927\u6865\u8fdb\u6765\uff0c\u4e1c\u8fb9\u662f\u7ec6\u6c99\u6ee9\uff0c\u897f\u8fb9\u662f\u8001\u5b85\u548c\u6e14\u6751\u3002\u4e00\u5929\u80fd\u8d70\u5b8c\uff0c\u4f4f\u4e00\u665a\u770b\u65e5\u51fa\u66f4\u597d\u3002',
+    best: '\u4e0a\u5348\u53bb\u6c99\u6ee9\uff0c\u6b63\u5348\u8eb2\u8fdb\u603b\u5175\u5e9c\uff0c\u4e0b\u5348\u8d70\u5317\u56de\u5f52\u7ebf'
+  },
+  '\u6f6e\u5dde': {
+    nm: '\u6f6e\u5dde\u53e4\u57ce', img: IMG.guangjiBridge,
+    desc: '\u5e7f\u6d4e\u6865\u3001\u724c\u574a\u8857\u3001\u897f\u6e56\uff0c\u8001\u57ce\u80fd\u6162\u6162\u9017\u4e00\u6574\u5929\u3002\u665a\u4e0a\u6c5f\u8fb9\u4eae\u706f\u6700\u597d\u770b\u3002',
+    best: '\u5341\u70b9\u524d\u5230\u5e7f\u6d4e\u6865\u770b\u5408\u6865\uff0c\u4e2d\u5348\u8fdb\u724c\u574a\u8857\u5403\u996d'
+  },
+  '\u6c55\u5934': {
+    nm: '\u6c55\u5934\u8001\u57ce', img: IMG.xiaogongyuan,
+    desc: '\u9a91\u697c\u3001\u8f6e\u6e21\u3001\u7830\u77f3\uff0c\u5e02\u533a\u91cc\u901a\u52e4\u77ed\uff0c\u534a\u5929\u5230\u4e00\u5929\u90fd\u80fd\u5b89\u6392\u3002',
+    best: '\u65c1\u665a\u5750\u4e00\u8d9f\u8f6e\u6e21\uff0c\u5929\u9ed1\u524d\u56de\u5230\u8001\u57ce\u5403\u591c\u5bb5'
+  }
+};
+function areaData(k) {
+  const info = AREA_INFO[k] || { nm: k, img: IMG.qingAoBay, desc: '', best: '' };
+  const list = PLACES.filter(p => p.area === k);
+  const money = list.reduce((n, x) => n + (x.cost || 0), 0);
+  const mins = list.reduce((n, x) => n + (x.dur || 0), 0);
+  return { info: info, list: list, money: money, mins: mins };
+}
+function viewArea() {
+  const k = S.area || '\u5357\u6fb3';
+  const d = areaData(k);
+  const days = d.mins > 800 ? '2 \u5929' : d.mins > 300 ? '1 \u5929' : '\u534a\u5929';
+  const picked = d.list.filter(p => S.picks.indexOf(p.id) >= 0).length;
+  const allIn = picked === d.list.length && d.list.length > 0;
+  return '<div class="view" id="scroller" style="--ac:' + areaAc(k) + '">' +
+    header({ back: true, mid: '\u7247\u533a' }) +
+    '<h1 class="h1">' + d.info.nm + '</h1>' +
+    '<p class="lede">' + d.info.desc + '</p>' +
+    '<div class="ar-hero"><img src="' + d.info.img + '" alt=""></div>' +
+    '<div class="ar-stats">' +
+      '<span class="ar-stat"><i></i>' + d.list.length + ' \u4e2a\u5730\u70b9</span>' +
+      '<span class="ar-stat"><i></i>\u5efa\u8bae ' + days + '</span>' +
+      '<span class="ar-stat"><i></i>\u4eba\u5747 \u00a5' + d.money + ' \u8d77</span>' +
+    '</div>' +
+    (d.info.best ? '<p class="ar-best">' + I.pin + '<span>' + d.info.best + '</span></p>' : '') +
+    '<div class="set-lbl">\u8fd9\u4e00\u7247\u53ef\u4ee5\u9017</div>' +
+    '<div class="ar-list">' + d.list.map(p => {
+      const on = S.picks.indexOf(p.id) >= 0;
+      return '<button class="ar-row' + (on ? ' on' : '') + '" data-act="place" data-v="' + p.id + '">' +
+        '<span class="th"><img src="' + p.img + '" alt=""></span>' +
+        '<span class="tx"><span class="tt"><b>' + p.name + '</b><i class="tg">' + p.tag + '</i>' +
+          (on ? '<i class="in">' + I.check + '</i>' : '') + '</span>' +
+          '<span class="wy">' + p.why + '</span>' +
+          '<span class="mt2 num">' + p.dur + ' \u5206\u949f \u00b7 ' + (p.cost ? '\u00a5' + p.cost : '\u514d\u8d39') +
+            ' \u00b7 ' + (p.indoor ? '\u5ba4\u5185' : '\u5ba4\u5916') + '</span></span>' +
+      '</button>';
+    }).join('') + '</div>' +
+    '<div style="height:126px"></div>' +
+    '<div class="ar-cta">' +
+      '<button class="btn-dark wide" data-act="area-add" data-v="' + k + '"' + (allIn ? ' disabled' : '') + '>' +
+        (allIn ? '\u8fd9\u4e00\u7247\u5df2\u5168\u90e8\u52a0\u5165'
+          : picked ? '\u628a\u5269\u4e0b ' + (d.list.length - picked) + ' \u4e2a\u4e5f\u52a0\u4e0a'
+          : '\u628a\u8fd9\u4e00\u7247\u52a0\u8fdb\u8ba1\u5212\uff08' + d.list.length + ' \u4e2a\u5730\u70b9\uff09') +
+      '</button>' +
+      '<button class="btn-lite wide" data-act="area-pick" data-v="' + k + '">\u6311\u5176\u4e2d\u51e0\u4e2a</button>' +
+    '</div></div>';
 }
 
 /* ---------------- 渲染 ---------------- */
@@ -1505,8 +1967,13 @@ function currentView() {
     if (top === 'route') return viewRoute();
     if (top === 'plan') return viewPlan();
     if (top === 'budget') return viewBudget();
+    if (top === 'trip') return viewTrip();
+    if (top === 'me-sub') return viewMeSub();
+    if (top === 'area') return viewArea();
+    if (top === 'area') return viewArea();
   }
   if (S.tab === 'chat') return viewChat();
+  if (S.tab === 'trip') return viewTrip();
   if (S.tab === 'me') return viewMe();
   if (S.tab === 'trips') return viewTrips();
   return viewPlanTab();
@@ -1521,8 +1988,11 @@ function render(keepScroll, anim) {
   if (!$('#tabbar') || !$('#tabbar').querySelector('.pill')) $('#tabbar').outerHTML = tabbarHTML();
   { const r2 = document.querySelector('.rails.drag'); if (r2 && __rl) r2.scrollLeft = __rl; } /* keepRail */
   try { if (typeof paintRoute === 'function') paintRoute(); } catch (e) {}
+  try { if (typeof initRails === 'function') initRails(); } catch (e) {}
   syncTabbar();
-  $('#tabbar').classList.toggle('hid', !!S.stack.length || S.tab === 'chat');
+  const dockOff = S.tab === 'chat' && !S.stack.length;
+  $('#tabbar').classList.toggle('hid', dockOff);
+  $('#app').classList.toggle('dock-on', !dockOff);
   $('#pickbar').innerHTML = pickbarHTML();
   $('#layers').innerHTML = layersHTML();
   // 聊天滚动到底
@@ -1608,7 +2078,7 @@ function runGen() {
   const spots = d.days.reduce((a, x) => a + x.rows.filter(r => r.type === 'spot').length, 0);
   const steps = [
     '已理解：<b>' + d.days.length + ' 天</b> · <b>' + d.people + ' 人</b> · 人均 <b>' + S.budget + '</b>',
-    '已筛：<b>43</b> 个点位 → <b>' + spots + '</b> 个',
+    '已筛：<b>43</b> 个地点 → <b>' + spots + '</b> 个',
     '正在算第 2 段路程…'
   ];
   push({ role: 'ai', kind: 'gen', steps: steps });
@@ -1619,13 +2089,14 @@ function runGen() {
     const total = tripTotal(d);
     const left = S.budget - total;
     const txt = d.days.length > 1
-      ? '排好了。两天走 ' + spots + ' 个点，公交加高铁，人均 ' + total + '。'
-      : '排好了。半天走 ' + spots + ' 个点，公交来回，人均 ' + total + '。';
+      ? '排好了。两天走 ' + spots + ' 个地点，公交加高铁，人均 ' + total + '。'
+      : '排好了。半天走 ' + spots + ' 个地点，公交来回，人均 ' + total + '。';
     push({ role: 'ai', kind: 'result', text: txt,
       hint: left < 0 ? '超了 ' + money(-left) + '。想压下来就说「换掉最贵那顿」。' :
         '一句话就能改：把哪段换掉、想早点回、想多吃一顿。' });
     S.phase = 'done';
     S.chips = COPY.changeChips.slice();
+    rsaveTrip(d);
     render();
     setTimeout(() => addConfirm(), 500);
   });
@@ -1642,13 +2113,15 @@ function animateGen(n, done) {
   const pctEl = document.getElementById('genPct');
   const pct2 = document.getElementById('genPct2');
   const eta = document.getElementById('genEta');
+  S.genTl = null; S.genTo = null;
   if (rm() || typeof gsap === 'undefined') {
     rows.forEach((r, i) => { r.classList.add('on', i === n - 1 ? 'cur' : 'done'); });
     if (bar) bar.style.width = '100%';
-    setTimeout(done, 600);
+    S.genTo = setTimeout(done, 600);
     return;
   }
   const tl = gsap.timeline({ onComplete: done });
+  S.genTl = tl;
   rows.forEach((r, i) => {
     tl.call(() => {
       r.classList.add('on');
@@ -1695,7 +2168,7 @@ function doChange(text) {
     '<div><span class="to">' + CHANGE.after + ' 之后整体后移 30 分钟</span>' +
       '<div style="font-size:11px;color:var(--muted)">末班 21:30，后移后仍有 40 分钟余量</div></div>' +
       '<span class="tag">调整</span>',
-    '<div><span class="to">其余 5 个点位不动</span>' +
+    '<div><span class="to">其余 5 个地点不动</span>' +
       '<div style="font-size:11px;color:var(--muted)">广济桥 · 牌坊街 · 老柯牛肉 · 西湖公园 · 凤凰洲</div></div>' +
       '<span class="tag">保留</span>'
   ];
@@ -1800,7 +2273,7 @@ function candsFor(id) { return CANDS[id] || CANDS.xihu; }
 
 /* ---------------- 层：菜单 / 抽屉 / 微调 / toast ---------------- */
 function layersHTML() {
-  let h = (typeof placeSheetHTML === 'function' ? placeSheetHTML() : '') + (typeof askSheetHTML === 'function' ? askSheetHTML() : '');
+  let h = (typeof placeSheetHTML === 'function' ? placeSheetHTML() : '');
   if (S.stackOpen) {
     const list = candsFor(S.stackPoint);
     const cards = list.map((c, i) => {
@@ -1839,6 +2312,133 @@ function layersHTML() {
   return h;
 }
 
+/* ---------------- 水滴展开：一颗卡片长成全屏对话 ---------------- */
+/* 稳版：整页直切（淡入 + 朝着被点的那块轻推一下），不做窗口生长，不做小卡片 */
+function dropBusy() { return !!document.querySelector('.dropwrap'); }
+
+function dropBox(host, el) {
+  var p = host.getBoundingClientRect();
+  var r = el.getBoundingClientRect();
+  var k = p.width / (host.offsetWidth || p.width) || 1;
+  return { x: (r.left - p.left) / k, y: (r.top - p.top) / k, w: r.width / k, h: r.height / k };
+}
+
+function dropAppBox(phone) {
+  var p = phone.getBoundingClientRect();
+  var a = $('#app').getBoundingClientRect();
+  var k = p.width / (phone.offsetWidth || p.width) || 1;
+  return { x: (a.left - p.left) / k, y: (a.top - p.top) / k, w: a.width / k, h: a.height / k };
+}
+
+function dropSel(el) {
+  if (!el || !el.tagName) return '';
+  if (el.id) return '#' + el.id;
+  var cls = (el.getAttribute('class') || '').trim().split(/\s+/).filter(Boolean).join('.');
+  var act = el.getAttribute('data-act');
+  var sel = el.tagName.toLowerCase() + (cls ? '.' + cls : '');
+  if (act) sel += '[data-act="' + act + '"]';
+  return sel;
+}
+
+/* 一整页，直接铺满；只在纵向上朝着被点的那块偏一点点 */
+function dropCard(html) {
+  var phone = $('#phone');
+  var to = dropAppBox(phone);
+  var wrap = document.createElement('div');
+  wrap.className = 'dropwrap';
+  var card = document.createElement('div');
+  card.className = 'dropcard';
+  card.style.left = to.x + 'px';
+  card.style.top = to.y + 'px';
+  card.style.width = to.w + 'px';
+  card.style.height = to.h + 'px';
+  var inner = document.createElement('div');
+  inner.className = 'dropin';
+  inner.style.width = to.w + 'px';
+  inner.style.height = to.h + 'px';
+  inner.innerHTML = html;
+  card.appendChild(inner);
+  wrap.appendChild(card);
+  phone.appendChild(wrap);
+  return { wrap: wrap, card: card, inner: inner, to: to };
+}
+
+function dropOpen(el, tab) {
+  if (dropBusy()) return;
+  var phone = $('#phone');
+  if (!phone) return;
+  var to = dropAppBox(phone);
+  var from = el && el.getBoundingClientRect().width ? dropBox(phone, el) : null;
+  if (S.tab && S.tab !== 'chat') S.dropBackTab = S.tab;
+  S.tab = tab || 'chat';
+  S.stack = [];
+  S.dropSel = el ? dropSel(el) : '';
+  S.dropFrom = from;
+
+  var o = dropCard(currentView());
+  var app = $('#app');
+  var tb = $('#tabbar');
+  if (tb) tb.classList.add('hid');
+
+  /* 起点朝着被点的那块稍微偏一点，读起来像"从那里长出来" */
+  var lift = 0;
+  if (from) {
+    var cy = from.y + from.h / 2;
+    lift = cy > (to.y + to.h / 2) ? 10 : -10;
+  }
+  var ms = rm() ? 1 : 240;
+  var a = o.card.animate([
+    { opacity: 0, transform: 'translateY(' + lift + 'px) scale(.986)' },
+    { opacity: 1, transform: 'translateY(0) scale(1)' }
+  ], { duration: ms, easing: 'cubic-bezier(.22,.7,.24,1)', fill: 'both' });
+  var fade = app.animate([{ opacity: 1 }, { opacity: 0 }], {
+    duration: ms, easing: 'cubic-bezier(.3,0,.4,1)', fill: 'both'
+  });
+
+  var done = function () {
+    fade.cancel();
+    var w = o.wrap;
+    if (w && w.parentNode) w.parentNode.removeChild(w);
+    render(false);
+  };
+  a.finished.then(done, done);
+}
+
+function dropClose() {
+  if (dropBusy()) return;
+  var phone = $('#phone');
+  if (!phone) return;
+  var app = $('#app');
+  var html = app.innerHTML;
+  var back = (S.dropBackTab && S.dropBackTab !== 'chat') ? S.dropBackTab : 'plan';
+
+  S.tab = back;
+  render(false);
+  var tb2 = $('#tabbar');
+  if (tb2) tb2.classList.add('hid');
+
+  var el2 = null;
+  if (S.dropSel) { try { el2 = document.querySelector(S.dropSel); } catch (e) { el2 = null; } }
+  var to = (el2 && el2.getBoundingClientRect().width) ? dropBox(phone, el2) : S.dropFrom;
+
+  var o = dropCard(html);
+  var box = o.to;
+  var lift = 0;
+  if (to) lift = (to.y + to.h / 2) > (box.y + box.h / 2) ? 10 : -10;
+  var ms = rm() ? 1 : 200;
+  var a = o.card.animate([
+    { opacity: 1, transform: 'translateY(0) scale(1)' },
+    { opacity: 0, transform: 'translateY(' + lift + 'px) scale(.986)' }
+  ], { duration: ms, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'both' });
+
+  var done = function () {
+    var w = o.wrap;
+    if (w && w.parentNode) w.parentNode.removeChild(w);
+    var tb3 = $('#tabbar');
+    if (tb3 && !S.stack.length) tb3.classList.remove('hid');
+  };
+  a.finished.then(done, done);
+}
 /* ---------------- 事件 ---------------- */
 const ACT = {
   tab(el) { const t = el.dataset.tab; if (t === S.tab && !S.stack.length) return; S.tab = t; S.stack = []; closeAll(); render(undefined, 'tab'); },
@@ -1859,10 +2459,10 @@ const ACT = {
       { role: 'ai', kind: 'text', text: COPY.askBudget.weekend },
       { role: 'me', text: '450 够' },
       { role: 'ai', kind: 'text', text: '好，我按人均 450 排。先看三件事：能不能回、几点回、钱够不够。' },
-      { role: 'ai', kind: 'result', text: '排好了。两天走 ' + spotCount(DATA.weekend) + ' 个点，公交加高铁，人均 ' + tripTotal(DATA.weekend) + '。',
+      { role: 'ai', kind: 'result', text: '排好了。两天走 ' + spotCount(DATA.weekend) + ' 个地点，公交加高铁，人均 ' + tripTotal(DATA.weekend) + '。',
         hint: '一句话就能改：把哪段换掉、想早点回、想多吃一顿。' }
     ];
-    S.tab = 'trip'; S.stack = []; S.chips = COPY.changeChips.slice();
+    S.stack = ['trip']; S.tab = 'chat'; S.chips = COPY.changeChips.slice();
     render();
   },
   'demo-fail'() {
@@ -1873,7 +2473,11 @@ const ACT = {
     push({ role: 'ai', kind: 'error' });
     render();
   },
-  back() { S.stack.pop(); render(undefined, S.stack.length ? 'pop' : 'tab'); },
+  back() {
+    if (S.tab === 'chat' && !S.stack.length) { dropClose(); return; }
+    if (S.tab === 'trip' && !S.stack.length) { S.tab = 'trips'; render(undefined, 'tab'); return; }
+    S.stack.pop(); render(undefined, S.stack.length ? 'pop' : 'tab');
+  },
   day(el) { S.dayIndex = +el.dataset.i; S.stack.push('day'); render(undefined, 'push'); },
   export() { S.stack.push('export'); render(undefined, 'push'); },
   'open-trip'() { S.tab = 'trip'; S.stack = []; closeAll(); render(undefined, 'tab'); },
@@ -1896,13 +2500,30 @@ const ACT = {
     const rows = rowsOf(di);
     const at = rows.findIndex(r => r.id === el.dataset.id);
     if (at < 0) return;
+    const keys = [];
     rows.slice(at).forEach((r, k) => {
-      const idx = day.rows.findIndex(x => ('d' + (di + 1) + ':' + (x.id)) === r.rk || (x.id === r.id));
       const key = day.id + ':' + (r.id || 'x' + (at + k));
       S.shift[key] = (S.shift[key] || 0) + v;
+      keys.push(key);
     });
+    S.log.unshift({ t: rows[at].t, txt: '「' + rows[at].name + '」及之后整体' + (v > 0 ? '后移 ' : '提前 ') + Math.abs(v) + ' 分钟' });
+    syncSavedTrip();
     render();
-    toast((v > 0 ? '后移 ' : '提前 ') + Math.abs(v) + ' 分钟');
+    toast((v > 0 ? '后移 ' : '提前 ') + Math.abs(v) + ' 分钟', () => {
+      keys.forEach(k => { S.shift[k] = (S.shift[k] || 0) - v; });
+      S.log.shift(); syncSavedTrip(); render(); toast('已还原');
+    });
+  },
+  'gen-stop'(){
+    if (S.phase !== 'gen') return;
+    if (S.genTl) { try { S.genTl.kill(); } catch (e) {} S.genTl = null; }
+    if (S.genTo) { clearTimeout(S.genTo); S.genTo = null; }
+    S.msgs = S.msgs.filter(m => m.kind !== 'gen');
+    S.phase = 'open';
+    S.chips = [];
+    push({ role: 'ai', kind: 'text', text: '停了，什么都没改。再说一句就行——比如「周末去南澳，两个人」。', who: '' });
+    render();
+    toast('已停止生成');
   },
   'peek'() { S.tab = 'trip'; render(); },
   retry() { toast('正在重试…'); setTimeout(() => toast('还是连不上，先看本地副本'), 900); },
@@ -1999,6 +2620,7 @@ function mountStack() {
       type: 'x', inertia: true, bounds: { minX: -155, maxX: 155 }, edgeResistance: .82,
       onDrag() { gsap.set(el, { rotate: this.x / 22 }); },
       onThrowUpdate() { gsap.set(el, { rotate: this.x / 22 }); },
+      onClick() { fly(el, 1); },
       onDragEnd() { if (Math.abs(this.x) > 96) fly(el, Math.sign(this.x)); },
       onThrowComplete() { if (Math.abs(this.x) <= 96) snap(el); }
     });
@@ -2007,11 +2629,25 @@ function mountStack() {
   bind();
 }
 function bindStackTop() { /* 兼容占位 */ }
+function syncSavedTrip() {
+  const d = trip(); if (!d) return;
+  const t = (S.trips || []).find(x => x.id === (S.tripId || 'weekend'));
+  if (!t) return;
+  t.sub = d.days.length + ' 天 · ' + spotCount(d) + ' 个地点 · 2 人';
+  t.money = tripTotal(d);
+}
 function applyRepl(id, c) {
+  const before = S.repl[id] ? Object.assign({}, S.repl[id]) : null;
+  const oldName = (findRow(id) || {}).name || '原地点';
   S.repl[id] = { name: c.name, cost: c.price, dur: c.dur || 60, why: c.why || c.df,
     img: c.img, indoor: !!c.indoor, evi: c.evi, cat: c.cat || null };
-  S.stackOpen = false;
-  toast('已换成 ' + c.name, () => { delete S.repl[id]; render(); toast('已还原'); });
+  S.log.unshift({ t: '', txt: '把「' + oldName + '」换成「' + c.name + '」' });
+  closeAll();
+  syncSavedTrip();
+  toast('已换成 ' + c.name, () => {
+    if (before) S.repl[id] = before; else delete S.repl[id];
+    S.log.shift(); closeAll(); syncSavedTrip(); render(); toast('已还原');
+  });
   render();
 }
 
@@ -2051,7 +2687,7 @@ document.addEventListener('keydown', e => {
 });
 /* 渲染 chips / menu 的公共片段在视图里注入 */
 const _render = render;
-render = function (k) { _render(k); paintChips(); };
+render = function (k, anim) { _render(k, anim); paintChips(); };
 function paintChips() {
   // 把 chip 行插到对话末尾
   if (S.tab !== 'chat' || S.stack.length) return;

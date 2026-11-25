@@ -1,6 +1,6 @@
-// 生成三个 index*.html：_shell.html + _style.css + _app.js
+// 生成两个 index*.html：_shell.html + _style.css + _app.js
 // 用法：node src/_build.js   —— 在哪个目录执行都行
-// 产物：…/行迹/index.html、index-paper.html、index-night.html
+// 产物：…/行迹/index.html（白色）、index-night.html（夜间）
 const fs = require("fs");
 const path = require("path");
 
@@ -21,19 +21,19 @@ for (const marker of ["/*@@CSS@@*/", "/*@@JS@@*/"]) {
 
 const out = shell
   .replace("/*@@CSS@@*/", () => css)
-  .replace("/*@@JS@@*/", () => js);
+  .replace("/*@@JS@@*/", () => js)
+  .replace(/\r\n/g, "\n"); // 产物统一 LF，避免每次构建都报换行改动
 
 const withPalette = (name) =>
   out.replace("<body>", name ? '<body data-palette="' + name + '">' : "<body>");
 
 const files = {
   "index.html": "cold",
-  "index-paper.html": "",
   "index-night.html": "night",
 };
 
 for (const [file, palette] of Object.entries(files)) {
   const v = withPalette(palette);
   fs.writeFileSync(path.join(OUT, file), v, "utf8");
-  console.log(file + "  " + (v.length / 1024).toFixed(1) + "KB  [" + (palette || "paper") + "]");
+  console.log(file + "  " + (v.length / 1024).toFixed(1) + "KB  [" + palette + "]");
 }
