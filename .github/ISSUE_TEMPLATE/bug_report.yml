@@ -1,0 +1,70 @@
+name: 🐞 问题反馈
+description: 哪里不对、哪里坏了、点了没反应
+title: "[问题] "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: screen
+    attributes:
+      label: 在哪个页面
+      options:
+        - 计划（首屏 / 目的地卡）
+        - 行程（列表 / 详情）
+        - 单日详情（时间轴）
+        - 预算
+        - 导出 / 分享
+        - 对话与修改（diff 卡）
+        - 我的
+        - 不属于以上（写在下面）
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 你是怎么操作的
+      description: 一步一步写，越具体越好。比如：首屏点「南澳」→ 点两张卡的 ＋ → 点底部「排时间」。
+      placeholder: |
+        1. 打开 index.html
+        2. 点……
+        3. 点……
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 你以为会怎样
+      placeholder: 应该生成两天行程
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际怎样
+      description: 有报错就把文字原样贴上（F12 → Console 里那行红字）。
+      placeholder: 按钮一直转圈，控制台报 xxx
+    validations:
+      required: true
+
+  - type: textarea
+    id: shot
+    attributes:
+      label: 截图 / 录屏
+      description: 直接把截图 Ctrl+V 粘到这里，不用先存文件。
+      placeholder: 拖进来或粘贴
+    validations:
+      required: false
+
+  - type: dropdown
+    id: env
+    attributes:
+      label: 什么环境
+      options:
+        - Chrome / Edge 桌面
+        - Safari 桌面
+        - 手机浏览器
+        - 其它（写在下面）
+    validations:
+      required: false

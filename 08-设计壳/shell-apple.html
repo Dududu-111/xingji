@@ -1,0 +1,1378 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>行迹 · 汕大版 · 设计壳 A（Notion 纸线条）</title>
+<style>
+/* ============ tokens ============ */
+:root{
+  --c-primary:#2F6B4F;
+  --c-accent:#E8A33D;
+  --c-danger:#C4483C;
+  --c-bg:#F7F6F3;
+  --c-card:#FFFFFF;
+  --c-ink:#1F2421;
+  --c-muted:#6B7370;
+  --c-line:#E8E6E1;
+  --page-bg:#E9E7E2;
+
+  --pad:16px;
+  --r-card:12px;
+  --r-pill:24px;
+  --r-img:8px;
+
+  --sb-h:59px;
+  --tab-h:56px;
+  --safe-b:34px;
+
+  --ease:cubic-bezier(.22,.61,.36,1);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{
+  background:var(--page-bg);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+  color:var(--c-ink);
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+  display:grid;
+  place-items:center;
+  padding:32px 16px;
+}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;text-align:inherit}
+button,.clickable{cursor:pointer;transition:transform .12s var(--ease),background-color .12s var(--ease),color .12s var(--ease),border-color .12s var(--ease),opacity .12s var(--ease)}
+button:active,.clickable:active{transform:scale(.98)}
+button:focus-visible,.clickable:focus-visible{outline:2px solid var(--c-primary);outline-offset:2px;border-radius:8px}
+
+/* ============ device frame ============ */
+.stage{display:flex;align-items:center;justify-content:center}
+.device{
+  position:relative;
+  padding:12px;
+  border-radius:60px;
+  background:#17191B;
+  box-shadow:0 30px 60px rgba(0,0,0,.18),0 2px 8px rgba(0,0,0,.10);
+}
+.phone{
+  position:relative;
+  width:402px;height:874px;
+  border-radius:48px;
+  background:var(--c-bg);
+  overflow:hidden;
+  display:flex;flex-direction:column;
+}
+.island{
+  position:absolute;top:11px;left:50%;transform:translateX(-50%);
+  width:125px;height:37px;border-radius:18.5px;background:#08090A;z-index:60;
+}
+.statusbar{
+  position:relative;z-index:50;flex:0 0 var(--sb-h);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:8px 26px 0;font-size:13px;font-weight:600;letter-spacing:.02em;
+  font-variant-numeric:tabular-nums;
+}
+.statusbar svg{display:block}
+.right-icons{display:flex;align-items:center;gap:5px}
+
+/* ============ scroll area ============ */
+.screen{
+  position:absolute;left:0;right:0;top:var(--sb-h);
+  bottom:calc(var(--tab-h) + var(--safe-b));
+  overflow-y:auto;overflow-x:hidden;
+  overscroll-behavior:contain;
+  scrollbar-width:none;
+  z-index:10;
+}
+.screen::-webkit-scrollbar{display:none}
+.page{padding:0 var(--pad) 26px}
+
+/* ============ type ============ */
+.t24{font-size:24px;line-height:1.22;font-weight:700;letter-spacing:-.012em}
+.t18{font-size:18px;line-height:1.35;font-weight:600;letter-spacing:-.006em}
+.t15{font-size:15px;line-height:1.45;font-weight:500}
+.t13{font-size:13px;line-height:1.6}
+.t11{font-size:11px;line-height:1.5}
+.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+.muted{color:var(--c-muted)}
+
+/* ============ header ============ */
+.hd{
+  position:sticky;top:0;z-index:30;
+  margin:0 calc(var(--pad) * -1);
+  padding:4px var(--pad) 10px;
+  background:linear-gradient(to bottom,var(--c-bg) 0%,var(--c-bg) 82%,rgba(247,246,243,0) 100%);
+}
+.hd-row{display:flex;align-items:center;justify-content:space-between;min-height:44px;gap:8px}
+.brand{display:flex;align-items:center;gap:7px;height:20px}
+.brand i{display:block;width:3px;height:14px;background:var(--c-primary);border-radius:1px}
+.brand span{font-size:11px;letter-spacing:.26em;color:var(--c-muted);font-weight:500;transform:translateX(1px)}
+.hd-title{margin:6px 0 3px}
+.hd-sub{font-size:11px;line-height:1.5;color:var(--c-muted);letter-spacing:.01em}
+.iconbtn{
+  width:44px;height:44px;border-radius:22px;
+  display:flex;align-items:center;justify-content:center;
+  color:var(--c-muted);background:transparent;flex:0 0 auto;
+}
+.iconbtn:active{background:rgba(31,36,33,.05)}
+.back{color:var(--c-ink);margin-left:-10px}
+.hd-line{height:1px;background:var(--c-line);margin:10px calc(var(--pad) * -1) 0}
+
+/* menu popover */
+.menu{
+  position:absolute;right:var(--pad);top:52px;z-index:70;
+  width:186px;padding:6px;border-radius:12px;
+  background:var(--c-card);border:1px solid var(--c-line);
+  box-shadow:0 14px 34px rgba(24,28,26,.16),0 2px 6px rgba(24,28,26,.06);
+  animation:pop .18s var(--ease);
+}
+@keyframes pop{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
+.menu-lbl{font-size:11px;color:var(--c-muted);padding:8px 10px 6px;letter-spacing:.04em}
+.mi{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:9px 10px;border-radius:8px;font-size:13px;min-height:38px}
+.mi+.mi{margin-top:1px}
+.mi:active{background:var(--c-bg)}
+.mi.on{color:var(--c-primary);font-weight:500}
+.mi .tick{opacity:0;color:var(--c-primary)}
+.mi.on .tick{opacity:1}
+
+/* ============ card ============ */
+.card{
+  background:var(--c-card);
+  border:1px solid var(--c-line);
+  border-radius:var(--r-card);
+  padding:14px;
+}
+
+/* ============ hero money ============ */
+.hero{margin-top:2px}
+.hero-top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.hero-num{font-size:38px;line-height:1;font-weight:700;letter-spacing:-.03em;margin-top:5px}
+.hero-num small{font-size:18px;font-weight:600;letter-spacing:0;margin-right:2px;color:var(--c-ink)}
+.hero-side{text-align:right;padding-bottom:3px}
+.hero-side .v{font-size:15px;font-weight:600;margin-top:3px}
+.track{height:3px;border-radius:2px;background:var(--c-line);margin-top:14px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--c-primary);border-radius:2px;width:0;transition:width .5s var(--ease)}
+.hero-foot{margin-top:9px;display:flex;justify-content:space-between}
+
+/* ============ status strip ============ */
+.strip{margin-top:12px;background:var(--c-card);border:1px solid var(--c-line);border-radius:var(--r-card);overflow:hidden}
+.strip-line{display:flex;align-items:center;gap:9px;width:100%;padding:12px 14px 12px 14px;min-height:46px;position:relative}
+.strip-line::before{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);width:2px;height:16px;background:var(--c-accent);border-radius:0 2px 2px 0}
+.strip-line .txt{flex:1;font-size:13px;line-height:1.4}
+.strip-line .chev{color:var(--c-muted);transition:transform .2s var(--ease)}
+.strip.open .strip-line .chev{transform:rotate(180deg)}
+.strip-list{display:none;border-top:1px solid var(--c-line);padding:4px 14px 8px}
+.strip.open .strip-list{display:block;animation:fade .22s var(--ease)}
+.ck{display:flex;gap:9px;padding:8px 0;font-size:13px;line-height:1.5}
+.ck+.ck{border-top:1px solid var(--c-line)}
+.ck .m{flex:0 0 14px;margin-top:2px;color:var(--c-primary)}
+.ck.warn .m{color:var(--c-accent)}
+.ck span.t{flex:1;color:var(--c-ink)}
+.ck.warn span.t{color:var(--c-ink)}
+
+/* ============ warn / weather bar ============ */
+.warnbar{
+  margin-top:12px;width:100%;
+  display:flex;align-items:center;gap:10px;
+  padding:12px 14px;min-height:46px;
+  background:rgba(232,163,61,.08);
+  border:1px solid rgba(232,163,61,.34);
+  border-radius:var(--r-card);
+}
+.warnbar .w{font-size:13px;line-height:1.45;flex:1;color:#6E4A12}
+.warnbar .go{font-size:13px;font-weight:500;color:var(--c-primary);white-space:nowrap}
+
+/* ============ day card ============ */
+.sec{display:flex;align-items:baseline;justify-content:space-between;margin:22px 0 9px}
+.sec .l{font-size:11px;letter-spacing:.14em;color:var(--c-muted);font-weight:500}
+.sec .r{font-size:11px;color:var(--c-muted)}
+.daycard{
+  display:flex;align-items:center;gap:12px;width:100%;
+  background:var(--c-card);border:1px solid var(--c-line);border-radius:var(--r-card);
+  padding:13px 14px;min-height:62px;
+}
+.daycard+.daycard{margin-top:8px}
+.daycard:active{background:#FCFBF9}
+.dc-i{flex:0 0 26px;font-size:11px;font-weight:600;color:var(--c-muted);letter-spacing:.06em;padding-top:1px}
+.dc-m{flex:1;min-width:0}
+.dc-m .n{display:flex;align-items:center;gap:6px}
+.dc-m .n em{font-style:normal;font-size:13px;color:var(--c-muted);font-weight:400}
+.dc-m .s{font-size:11px;color:var(--c-muted);margin-top:3px;letter-spacing:.01em}
+.dc-r{display:flex;align-items:center;gap:6px;flex:0 0 auto;color:var(--c-muted)}
+.dc-r b{font-size:13px;font-weight:500;color:var(--c-ink)}
+.footnote{margin-top:18px;font-size:11px;line-height:1.7;color:var(--c-muted)}
+
+/* 父容器是 flex 时，内部 span 需要显式块级，否则会连成一行 */
+.dc-m .n,.dc-m .s{display:block}
+.dc-m .n{font-size:15px;font-weight:500;line-height:1.35}
+.dc-m .n em{font-style:normal;font-weight:400;font-size:13px;color:var(--c-muted);margin-left:8px}
+.tr-note{display:block}
+.ev-l .d,.ev-l .t{display:block}
+.ev-act,.ev-more{display:block}
+.ev-why{display:none}
+.ev.open .ev-why{display:block}
+.cand .nm,.cand .df{display:block}
+.simbar{display:block}
+
+/* ============ timeline (vertical) ============ */
+.tl{margin-top:12px}
+.trow{display:grid;grid-template-columns:44px 1px 1fr;column-gap:12px;align-items:stretch}
+.trow+.trow{margin-top:2px}
+.t-time{text-align:right;font-size:11px;color:var(--c-muted);padding-top:13px;letter-spacing:.01em;font-weight:500}
+.t-rail{background:var(--c-line);position:relative}
+.t-rail::before{content:"";position:absolute;left:50%;top:17px;width:5px;height:5px;border-radius:50%;background:var(--c-card);border:1.5px solid var(--c-line);transform:translateX(-50%)}
+.trow.spot .t-rail::before{background:var(--c-primary);border-color:var(--c-primary)}
+.t-body{padding:10px 0 10px 0;min-width:0}
+.trow:first-child .t-rail::after{content:"";position:absolute;left:0;right:0;top:0;height:17px;background:var(--c-bg)}
+.trow:last-child .t-rail::after{content:"";position:absolute;left:0;right:0;top:22px;bottom:0;background:var(--c-bg)}
+
+/* transit */
+.tr{display:flex;align-items:flex-start;gap:8px;width:100%;padding:4px 0;min-height:36px}
+.tr .lbl{font-size:13px;line-height:1.5;flex:1;color:var(--c-ink)}
+.tr .lbl b{font-weight:500}
+.tr .cost{font-size:11px;color:var(--c-muted);padding-top:2px;white-space:nowrap}
+.tr-note{font-size:11px;color:var(--c-muted);margin-top:1px;line-height:1.5}
+
+/* place card */
+.pcard{
+  position:relative;background:var(--c-card);border:1px solid var(--c-line);
+  border-radius:var(--r-card);padding:12px 13px;overflow:hidden;
+}
+.pcard .ph{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.pcard .ph h3{margin:0;font-size:15px;line-height:1.35;font-weight:600;letter-spacing:-.004em}
+.pcard .tag{flex:0 0 auto;font-size:11px;color:var(--c-muted);display:flex;align-items:center;gap:4px;padding-top:2px}
+.pmeta{margin-top:4px;font-size:11px;color:var(--c-muted);letter-spacing:.01em}
+.pmeta i{font-style:normal;opacity:.5;margin:0 5px}
+.preason{margin:7px 0 0;font-size:13px;line-height:1.55;color:var(--c-muted)}
+.pacts{display:flex;align-items:center;gap:2px;margin:6px -8px -8px -6px}
+.pact{
+  height:40px;padding:0 10px;display:flex;align-items:center;gap:5px;
+  font-size:13px;font-weight:500;border-radius:8px;color:var(--c-muted);
+}
+.pact:active{background:var(--c-bg)}
+.pact.pri{color:var(--c-primary)}
+.pact.done{color:var(--c-primary);opacity:.85}
+.spacer{flex:1}
+.pcard.done{border-color:rgba(47,107,79,.42)}
+.pcard.done::after{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--c-primary)}
+.pcard.replaced::after{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--c-accent)}
+.pcard.is-new{animation:cardIn .28s var(--ease) both}
+@keyframes cardIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.badge{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;background:var(--c-bg);border:1px solid var(--c-line);color:var(--c-muted);margin-left:6px;vertical-align:1px}
+
+/* day summary */
+.dsum{display:flex;gap:0;background:var(--c-card);border:1px solid var(--c-line);border-radius:var(--r-card);padding:12px 0;margin-top:2px}
+.dsum .c{flex:1;padding:0 14px;position:relative}
+.dsum .c+.c::before{content:"";position:absolute;left:0;top:2px;bottom:2px;width:1px;background:var(--c-line)}
+.dsum .k{font-size:11px;color:var(--c-muted)}
+.dsum .v{font-size:15px;font-weight:600;margin-top:4px}
+
+/* ============ budget ============ */
+.cat{margin-top:8px;background:var(--c-card);border:1px solid var(--c-line);border-radius:var(--r-card);overflow:hidden}
+.cat-h{display:flex;align-items:center;gap:10px;width:100%;padding:13px 14px;min-height:56px}
+.cat-h .nm{font-size:15px;font-weight:500;flex:0 0 52px}
+.cat-h .bar{flex:1;height:3px;border-radius:2px;background:var(--c-line);overflow:hidden}
+.cat-h .bar i{display:block;height:100%;background:var(--c-primary);border-radius:2px}
+.cat-h .amt{font-size:13px;font-weight:500;flex:0 0 52px;text-align:right}
+.cat-h .pc{font-size:11px;color:var(--c-muted);flex:0 0 30px;text-align:right}
+.cat-b{display:none;border-top:1px solid var(--c-line);padding:4px 14px 10px}
+.cat.open .cat-b{display:block;animation:fade .2s var(--ease)}
+.line{display:flex;justify-content:space-between;gap:10px;padding:7px 0;font-size:13px}
+.line+.line{border-top:1px solid var(--c-line)}
+.line .a{color:var(--c-ink)}
+.line .b{color:var(--c-muted)}
+.tip{margin-top:14px;background:var(--c-card);border:1px solid var(--c-line);border-radius:var(--r-card);padding:14px}
+.tip .k{font-size:11px;color:var(--c-muted)}
+.tip .v{font-size:15px;margin-top:5px;line-height:1.5}
+.tip .v b{font-weight:600}
+
+/* ============ event timeline ============ */
+.ev{width:100%;display:flex;gap:12px;padding:12px 0;min-height:56px}
+.ev-l{flex:0 0 52px;text-align:right}
+.ev-l .d{font-size:10px;color:#9AA09B}
+.ev-l .t{font-size:11px;color:var(--c-muted);margin-top:1px}
+.ev-r{flex:1;min-width:0;position:relative;padding-left:15px}
+.ev-r::before{content:"";position:absolute;left:0;top:5px;width:1px;bottom:-20px;background:var(--c-line)}
+.ev:last-child .ev-r::before{display:none}
+.ev-r .dot{position:absolute;left:-2.5px;top:4px;width:6px;height:6px;border-radius:50%;background:var(--c-card);border:1.5px solid var(--c-line)}
+.ev-r .dot.ai{background:var(--c-primary);border-color:var(--c-primary)}
+.ev-r .dot.sys{background:var(--c-card);border-style:dashed;border-color:#C9CFCA}
+.ev-h{display:flex;align-items:baseline;gap:7px;flex-wrap:nowrap}
+.ev-h .ch{margin-left:auto;color:#B6BDB8;transform:rotate(90deg);transition:transform .2s var(--ease)}
+.ev.open .ev-h .ch{transform:rotate(-90deg)}
+.ev-who{font-size:11px;font-weight:600;letter-spacing:.02em}
+.ev-who.ai{color:var(--c-primary)}
+.ev-who.sys{color:var(--c-muted);font-weight:500}
+.ev-act{font-size:15px;font-weight:500;line-height:1.4;margin-top:3px}
+.ev-why{display:none;margin-top:8px;padding:10px 11px;background:var(--c-card);border:1px solid var(--c-line);border-radius:var(--r-card)}
+.ev.open .ev-why{display:block;animation:fade .2s var(--ease)}
+.ev-why .r{font-size:13px;line-height:1.55;color:var(--c-muted)}
+.ev-why .d{margin-top:6px;font-size:11px;color:var(--c-muted);display:flex;gap:8px;align-items:flex-start}
+.ev-why .d span{flex:0 0 auto;white-space:nowrap}
+.ev-why .d b{font-weight:500;color:var(--c-ink);text-decoration:line-through;text-decoration-color:rgba(196,72,60,.6)}
+.ev-more{display:none}
+.ev-stat{display:flex;gap:18px;padding:13px 2px;border-bottom:1px solid var(--c-line);margin-bottom:2px}
+.ev-stat .c .v{font-size:18px;font-weight:600}
+.ev-stat .c .k{font-size:11px;color:var(--c-muted);margin-top:2px}
+
+/* ============ export ============ */
+.xwrap{display:flex;justify-content:center;margin-top:6px}
+.xcard{
+  width:232px;aspect-ratio:2/3;background:var(--c-card);
+  border:1px solid var(--c-line);border-radius:var(--r-card);
+  padding:14px;display:flex;flex-direction:column;overflow:hidden;
+}
+.xcard .xc-k{font-size:9px;letter-spacing:.3em;color:var(--c-muted)}
+.xcard .xc-t{font-size:18px;font-weight:700;margin-top:3px;letter-spacing:-.01em}
+.xcard .xc-s{font-size:10px;color:var(--c-muted);margin-top:2px}
+.xcard .xc-num{font-size:26px;font-weight:700;margin-top:10px;letter-spacing:-.03em}
+.xcard .xc-days{margin-top:10px;flex:1;display:flex;flex-direction:column;gap:7px;justify-content:space-between;padding-bottom:2px}
+.xcard .xd{display:flex;gap:6px;font-size:9px;line-height:1.4;color:var(--c-muted)}
+.xcard .xd b{font-weight:600;color:var(--c-ink);flex:0 0 13px}
+.xcard .xd .sp{font-style:normal;color:#9AA09B}
+.xcard .xc-f{margin-top:6px;padding-top:7px;border-top:1px solid var(--c-line);font-size:8px;letter-spacing:.16em;color:var(--c-muted);display:flex;justify-content:space-between}
+
+.btn{height:50px;border-radius:var(--r-pill);display:flex;align-items:center;justify-content:center;gap:7px;font-size:15px;font-weight:500;width:100%}
+.btn-p{background:var(--c-primary);color:#fff}
+.btn-p:active{background:#285c44}
+.btn-g{background:var(--c-card);border:1px solid var(--c-line)}
+.btn-row{display:flex;gap:9px;margin-top:9px}
+.btn-row .btn{flex:1}
+.qr{margin:14px auto 0;width:120px;padding:9px;background:#fff;border:1px solid var(--c-line);border-radius:8px}
+.qr .g{display:grid;grid-template-columns:repeat(21,1fr);gap:0;aspect-ratio:1}
+.qr .g i{display:block;background:transparent}
+.qr .g i.on{background:#14181A}
+.qr-cap{text-align:center;font-size:11px;color:var(--c-muted);margin-top:7px}
+
+/* ============ tabbar ============ */
+.tabbar{
+  position:absolute;left:0;right:0;bottom:0;height:calc(var(--tab-h) + var(--safe-b));
+  display:flex;align-items:flex-start;
+  background:var(--c-bg);
+  border-top:1px solid var(--c-line);
+  padding-top:6px;z-index:45;
+}
+.tab{
+  flex:1;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  color:var(--c-muted);min-height:44px;
+}
+.tab span{font-size:11px;letter-spacing:.02em}
+.tab.on{color:var(--c-primary)}
+.tab.on span{font-weight:500}
+.homebar{position:absolute;left:50%;transform:translateX(-50%);bottom:8px;width:139px;height:5px;border-radius:3px;background:rgba(0,0,0,.85);z-index:46}
+
+/* ============ overlays ============ */
+.scrim{position:absolute;inset:0;background:rgba(18,22,20,.34);z-index:80;animation:fade .2s var(--ease)}
+.sheet{
+  position:absolute;left:0;right:0;bottom:0;z-index:81;
+  background:var(--c-bg);border-radius:20px 20px 0 0;
+  padding:8px var(--pad) calc(20px + var(--safe-b));
+  max-height:80%;overflow-y:auto;scrollbar-width:none;
+  box-shadow:0 -14px 44px rgba(20,24,22,.18);
+  animation:up .26s var(--ease);
+}
+.sheet::-webkit-scrollbar{display:none}
+@keyframes up{from{transform:translateY(100%)}to{transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.grab{width:36px;height:4px;border-radius:2px;background:#DAD7D0;margin:0 auto 12px}
+.sh-h{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:2px}
+.sh-t{font-size:18px;font-weight:600;letter-spacing:-.006em}
+.sh-s{font-size:11px;color:var(--c-muted);margin-top:3px}
+.sh-body{margin-top:14px}
+
+/* diff */
+.diffrow{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.d-old,.d-new{padding:11px 12px;border-radius:var(--r-card);font-size:13px;line-height:1.5}
+.d-old{background:transparent;border:1px dashed #D6D3CC;color:#9A9F9B;text-decoration:line-through;text-decoration-color:rgba(196,72,60,.5)}
+.d-new{background:var(--c-card);border:1px solid var(--c-line);position:relative;overflow:hidden}
+.d-new::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--c-accent)}
+.d-new .ar{position:absolute;left:50%;transform:translateX(-50%);top:-7px;color:var(--c-muted);font-size:11px}
+.sum3{display:flex;flex-direction:column;gap:0;margin-top:12px;background:var(--c-card);border:1px solid var(--c-line);border-radius:var(--r-card);padding:2px 12px}
+.sum3 .r{display:flex;justify-content:space-between;gap:10px;padding:10px 0;font-size:13px}
+.sum3 .r+.r{border-top:1px solid var(--c-line)}
+.sum3 .r .k{color:var(--c-muted)}
+.sum3 .r .v{font-weight:500}
+
+/* candidate list */
+.cand{width:100%;display:flex;gap:11px;align-items:flex-start;padding:12px 0;min-height:56px;border-top:1px solid var(--c-line)}
+.cand:first-of-type{border-top:0}
+.cand .pc{flex:1;min-width:0}
+.cand .nm{font-size:15px;font-weight:500}
+.cand .mt{font-size:11px;color:var(--c-muted);margin-top:3px;display:flex;gap:8px;flex-wrap:wrap}
+.cand .df{font-size:13px;color:var(--c-muted);margin-top:6px;line-height:1.5}
+.cand .sim{flex:0 0 44px;text-align:right}
+.cand .sim b{font-size:15px;font-weight:600;color:var(--c-primary)}
+.cand .sim i{display:block;font-style:normal;font-size:11px;color:var(--c-muted);margin-top:1px}
+.simbar{height:2px;background:var(--c-line);border-radius:2px;margin-top:6px;overflow:hidden}
+.simbar i{display:block;height:100%;background:var(--c-primary)}
+
+/* toast */
+.toast{
+  position:absolute;left:50%;transform:translateX(-50%);
+  bottom:calc(var(--tab-h) + var(--safe-b) + 14px);z-index:90;
+  display:flex;align-items:center;gap:14px;
+  background:#1F2421;color:#fff;border-radius:24px;
+  padding:10px 8px 10px 16px;font-size:13px;white-space:nowrap;
+  box-shadow:0 10px 26px rgba(0,0,0,.24);
+  animation:toastIn .22s var(--ease);
+  max-width:calc(100% - 40px);
+}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+.toast button{color:var(--c-accent);font-size:13px;font-weight:500;padding:4px 10px;border-radius:16px}
+
+/* ============ empty / loading / error ============ */
+.center{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:calc(874px - var(--sb-h) - var(--tab-h) - var(--safe-b) - 40px);padding:0 24px;text-align:center}
+.rings{position:relative;width:96px;height:96px;margin-bottom:26px}
+.rings i{position:absolute;inset:0;border:1px solid var(--c-line);border-radius:50%}
+.rings i:nth-child(2){inset:14px;border-style:dashed}
+.rings i:nth-child(3){inset:30px;border-color:rgba(47,107,79,.35)}
+.rings .pin{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--c-primary)}
+.empty-t{font-size:18px;font-weight:600}
+.empty-s{font-size:13px;line-height:1.65;color:var(--c-muted);margin-top:8px;max-width:262px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:20px}
+.chip{height:36px;padding:0 15px;border-radius:18px;border:1px solid var(--c-line);background:var(--c-card);font-size:13px;display:flex;align-items:center;gap:6px}
+.chip.on{border-color:var(--c-primary);color:var(--c-primary);background:rgba(47,107,79,.05)}
+.chip:active{transform:scale(.98)}
+.empty-btn{margin-top:22px;width:100%;max-width:280px}
+.gen{width:100%;display:flex;flex-direction:column;gap:16px;padding:6px 0}
+.gen .grow{display:flex;align-items:center;gap:11px;opacity:0;animation:lineIn .3s var(--ease) forwards}
+.gen .grow:nth-child(1){animation-delay:.05s}
+.gen .grow:nth-child(2){animation-delay:.3s}
+.gen .grow:nth-child(3){animation-delay:.55s}
+@keyframes lineIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.gen .gdot{width:6px;height:6px;border-radius:50%;background:var(--c-primary);flex:0 0 6px}
+.gen .gdot.done{background:var(--c-line)}
+.gen .gtx{font-size:13px;line-height:1.5;color:var(--c-muted)}
+.gen .gtx b{color:var(--c-ink);font-weight:500}
+.skel{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--c-line) 25%,#F1EFEA 37%,var(--c-line) 63%);background-size:400% 100%;animation:shimmer 1.4s infinite linear;margin-top:12px}
+@keyframes shimmer{from{background-position:100% 0}to{background-position:0 0}}
+@keyframes lp{from{width:8%}to{width:100%}}
+.errbox{margin-top:6px;border:1px solid rgba(196,72,60,.28);background:rgba(196,72,60,.05);border-radius:var(--r-card);padding:16px}
+.errbox .h{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:var(--c-danger)}
+.errbox .p{font-size:13px;line-height:1.6;color:var(--c-muted);margin-top:8px}
+
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.001ms !important;transition-duration:.001ms !important}
+}
+@media (max-width:480px),(max-height:760px){
+  body{padding:0;display:block;background:var(--c-bg)}
+  .stage{display:block}
+  .device{padding:0;border-radius:0;box-shadow:none;background:var(--c-bg)}
+  .phone{width:100vw;height:100dvh;border-radius:0}
+  .island{display:none}
+}
+</style>
+<!-- ================= SKIN: APPLE =================
+     由 _build_apple.py 从 skin-apple.css 生成，勿手改本文件。
+     只覆盖视觉：留白、分组列表、圆角、投影、按钮与 tabbar。 -->
+<style id="skin-apple">
+body[data-skin="apple"]{
+  --c-bg:#F4F2EE;
+  --c-line:#E9E6E0;
+  --c-muted:#787D7A;
+  --r-card:18px;
+  --pad:20px;
+  background:#E9E7E2;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* 页头：大标题，去掉分隔线，靠渐变收边 */
+body[data-skin="apple"] .hd{padding:2px 20px 8px;background:linear-gradient(to bottom,var(--c-bg) 0%,var(--c-bg) 86%,rgba(244,242,238,0) 100%)}
+body[data-skin="apple"] .brand i{height:12px;width:3px;border-radius:1.5px}
+body[data-skin="apple"] .brand span{font-size:10px;letter-spacing:.2em}
+body[data-skin="apple"] .hd-title{font-size:28px;font-weight:700;letter-spacing:-.022em;margin:10px 0 5px}
+body[data-skin="apple"] .hd-sub{font-size:12px}
+body[data-skin="apple"] .hd-line{display:none}
+body[data-skin="apple"] .iconbtn:active{background:rgba(31,36,33,.06)}
+
+/* 卡片：无描边，只留一层几乎看不见的投影 */
+body[data-skin="apple"] .card,
+body[data-skin="apple"] .pcard,
+body[data-skin="apple"] .strip,
+body[data-skin="apple"] .warnbar,
+body[data-skin="apple"] .dsum,
+body[data-skin="apple"] .cat,
+body[data-skin="apple"] .tip,
+body[data-skin="apple"] .daylist{
+  border:0;
+  box-shadow:0 1px 2px rgba(24,28,26,.045),0 10px 24px -18px rgba(24,28,26,.22);
+}
+body[data-skin="apple"] .card{padding:16px}
+body[data-skin="apple"] .hero{padding:18px 16px}
+body[data-skin="apple"] .hero-num{font-size:48px;font-weight:700;margin-top:6px}
+body[data-skin="apple"] .hero-num small{font-size:20px;font-weight:500;margin-right:3px}
+body[data-skin="apple"] .hero-side .v{font-size:16px}
+body[data-skin="apple"] .track{height:4px;margin-top:16px}
+body[data-skin="apple"] .hero-foot{margin-top:12px;font-size:12px}
+
+/* 状态条：用圆点代替竖条 */
+body[data-skin="apple"] .strip-line{padding:15px 16px;min-height:52px}
+body[data-skin="apple"] .strip-line::before{left:16px;width:6px;height:6px;border-radius:50%}
+body[data-skin="apple"] .strip-line .txt{font-size:14px;padding-left:16px}
+body[data-skin="apple"] .strip-list{padding:2px 16px 10px}
+body[data-skin="apple"] .ck{font-size:13px;padding:10px 0}
+body[data-skin="apple"] .warnbar{padding:15px 16px;min-height:52px;background:#fff}
+body[data-skin="apple"] .warnbar .w{font-size:13px;color:var(--c-ink)}
+body[data-skin="apple"] .warnbar .go{font-size:14px;font-weight:500}
+
+/* 分组列表：三张卡并成一块，分隔线内缩 */
+body[data-skin="apple"] .sec{margin:26px 0 10px}
+body[data-skin="apple"] .sec .l{font-size:12px;letter-spacing:.08em;font-weight:600}
+body[data-skin="apple"] .sec .r{font-size:12px}
+body[data-skin="apple"] .daylist{background:var(--c-card);border-radius:20px;overflow:hidden}
+body[data-skin="apple"] .daycard{border:0;border-radius:0;background:transparent;padding:15px 16px;min-height:66px;position:relative}
+body[data-skin="apple"] .daycard+.daycard{margin-top:0}
+body[data-skin="apple"] .daycard+.daycard::before{content:"";position:absolute;left:54px;right:0;top:0;height:1px;background:var(--c-line)}
+body[data-skin="apple"] .daycard:active{background:#F8F6F2}
+body[data-skin="apple"] .dc-i{font-size:12px;letter-spacing:.04em;padding-top:0}
+body[data-skin="apple"] .dc-m .n{font-size:16px}
+body[data-skin="apple"] .dc-r b{font-size:14px}
+body[data-skin="apple"] .footnote{margin-top:16px;font-size:11px}
+
+/* 单日：时间轴刻度列与卡片 */
+body[data-skin="apple"] .trow{column-gap:14px}
+body[data-skin="apple"] .t-time{font-size:12px;padding-top:15px}
+body[data-skin="apple"] .pcard{padding:14px 16px}
+body[data-skin="apple"] .pcard .ph h3{font-size:16px}
+body[data-skin="apple"] .pcard .tag{font-size:12px}
+body[data-skin="apple"] .pmeta{font-size:12px;margin-top:5px}
+body[data-skin="apple"] .preason{font-size:13px;margin-top:9px}
+body[data-skin="apple"] .pact{height:44px;font-size:13px}
+body[data-skin="apple"] .dsum{padding:15px 0}
+
+/* 预算 */
+body[data-skin="apple"] .catlist{background:var(--c-card);border-radius:20px;overflow:hidden;box-shadow:0 1px 2px rgba(24,28,26,.045),0 10px 24px -18px rgba(24,28,26,.22)}
+body[data-skin="apple"] .catlist .cat{margin-top:0;border-radius:0;box-shadow:none;background:transparent;position:relative}
+body[data-skin="apple"] .catlist .cat+.cat::before{content:"";position:absolute;left:16px;right:0;top:0;height:1px;background:var(--c-line)}
+body[data-skin="apple"] .cat-h{min-height:62px;padding:15px 16px}
+body[data-skin="apple"] .cat-h .nm{font-size:16px;flex:0 0 56px}
+body[data-skin="apple"] .cat-b{padding:2px 16px 12px}
+body[data-skin="apple"] .tip{padding:16px}
+body[data-skin="apple"] .tip .v{font-size:16px}
+
+/* 事件时间线 */
+body[data-skin="apple"] .ev{padding:13px 0}
+body[data-skin="apple"] .ev-l .t{font-size:12px}
+body[data-skin="apple"] .ev-act{font-size:16px;letter-spacing:-.008em}
+body[data-skin="apple"] .ev-why{border:0;background:#F8F6F2;border-radius:14px;padding:12px 14px}
+body[data-skin="apple"] .ev-stat{padding:14px 2px 16px;border-bottom:0}
+body[data-skin="apple"] .ev-stat .c .v{font-size:20px}
+
+/* 按钮与标签 */
+body[data-skin="apple"] .btn{height:52px;border-radius:26px;font-size:16px;font-weight:500}
+body[data-skin="apple"] .btn-g{background:#EFEDE8;border:0;color:var(--c-ink)}
+body[data-skin="apple"] .chip{height:38px;border-radius:19px;border:0;background:#EFEDE8;font-size:14px;padding:0 16px}
+body[data-skin="apple"] .chip.on{background:var(--c-primary);color:#fff}
+
+/* 底部 tab：去掉顶线，换成毛玻璃 */
+body[data-skin="apple"] .tabbar{border-top:0;padding-top:8px;background:rgba(244,242,238,.92);-webkit-backdrop-filter:saturate(180%) blur(18px);backdrop-filter:saturate(180%) blur(18px)}
+body[data-skin="apple"] .tab span{font-size:10px;letter-spacing:.01em}
+body[data-skin="apple"] .tab svg{width:22px;height:22px}
+
+/* 浮层 */
+body[data-skin="apple"] .sheet{border-radius:26px 26px 0 0;padding:10px 20px calc(20px + var(--safe-b));box-shadow:0 -18px 50px rgba(20,24,22,.2)}
+body[data-skin="apple"] .sh-t{font-size:20px;letter-spacing:-.012em}
+body[data-skin="apple"] .sh-s{font-size:12px}
+body[data-skin="apple"] .sum3{border:0;background:#fff}
+body[data-skin="apple"] .d-new{border:0;box-shadow:0 1px 2px rgba(24,28,26,.05)}
+body[data-skin="apple"] .d-old{border:0;background:#EFEDE7;border-radius:14px}
+body[data-skin="apple"] .menu{border:0;border-radius:16px;box-shadow:0 20px 48px rgba(24,28,26,.2),0 2px 8px rgba(24,28,26,.06)}
+body[data-skin="apple"] .mi{border-radius:10px;min-height:42px;font-size:14px}
+body[data-skin="apple"] .toast{border-radius:22px;background:#1B1F1D}
+body[data-skin="apple"] .xcard{border:0;border-radius:16px;box-shadow:0 1px 2px rgba(24,28,26,.05),0 14px 30px -22px rgba(24,28,26,.3)}
+body[data-skin="apple"] .errbox{border:0;background:#FBEFEC;border-radius:16px;padding:18px}
+body[data-skin="apple"] .qr{border:0;box-shadow:0 1px 2px rgba(24,28,26,.06)}
+body[data-skin="apple"] .empty-t{font-size:20px}
+body[data-skin="apple"] .skel{margin-top:14px}
+</style>
+</head>
+<body data-skin="apple">
+<div class="stage">
+  <div class="device">
+    <div class="phone" id="phone">
+      <div class="island"></div>
+      <div class="statusbar">
+        <span class="num">9:41</span>
+        <span class="right-icons">
+          <svg width="17" height="11" viewBox="0 0 17 11" fill="none" aria-hidden="true"><rect x="0" y="7" width="3" height="4" rx="1" fill="#1F2421"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="#1F2421"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="#1F2421"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="#1F2421"/></svg>
+          <svg width="16" height="11" viewBox="0 0 16 11" fill="none" aria-hidden="true"><path d="M8 10.2 5.9 8.1a3 3 0 0 1 4.2 0L8 10.2Z" fill="#1F2421"/><path d="M8 6.2c-1.4 0-2.7.5-3.7 1.4l-1.2-1.2A6.8 6.8 0 0 1 8 4.5c1.9 0 3.6.7 4.9 1.9l-1.2 1.2c-1-.9-2.3-1.4-3.7-1.4Z" fill="#1F2421" opacity=".9"/><path d="M8 2.2c-2.4 0-4.6.9-6.3 2.5L.5 3.5A10.6 10.6 0 0 1 8 .8c2.8 0 5.5 1 7.5 2.7l-1.2 1.2A8.8 8.8 0 0 0 8 2.2Z" fill="#1F2421" opacity=".55"/></svg>
+          <svg width="25" height="12" viewBox="0 0 25 12" fill="none" aria-hidden="true"><rect x=".5" y=".5" width="21" height="11" rx="3.5" stroke="#1F2421" opacity=".4"/><rect x="2" y="2" width="16.5" height="8" rx="2" fill="#1F2421"/><path d="M23 4.2v3.6c1-.3 1.5-1 1.5-1.8S24 4.5 23 4.2Z" fill="#1F2421" opacity=".45"/></svg>
+        </span>
+      </div>
+      <div class="screen" id="screen"><div id="app"></div></div>
+      <div class="tabbar" id="tabbar"></div>
+      <div class="homebar"></div>
+      <div id="overlays"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ================= data ================= */
+  var TRIP = {
+    name: "闽粤三日",
+    region: "南澳 · 潮州 · 汕头",
+    people: 4,
+    budget: 600,
+    from: "11/21", to: "11/23",
+    days: [
+      {
+        id:"D1", date:"11/21", wd:"周五", name:"南澳环岛", start:"08:00", end:"21:40", stay:56,
+        items:[
+          {id:"d1t1", type:"transit", cat:"transit", time:"08:20", cost:21, dur:"90 分钟", from:"校门口", to:"南澳县城", note:"南澳大桥 8:40 前不堵", short:"校门口 → 南澳"},
+          {id:"d1p1", type:"spot", cat:"spot", time:"10:00", cost:0, name:"青澳湾", dur:"2 小时", indoor:false, raw:"上午的光从东边来，沙滩人少一半"},
+          {id:"d1p2", type:"spot", cat:"food", time:"12:30", cost:45, name:"后宅镇海鲜粥", dur:"1 小时", indoor:true, raw:"本地人排队的店，午市 13:30 收档"},
+          {id:"d1p3", type:"spot", cat:"ticket", time:"14:00", cost:12, name:"总兵府", dur:"1 小时", indoor:true, raw:"潮汕海防的老衙门，室内避午后晒"},
+          {id:"d1p4", type:"spot", cat:"spot", time:"15:30", cost:0, name:"北回归线广场", dur:"40 分钟", indoor:false, raw:"17:40 日落，这里视野最开阔"},
+          {id:"d1t2", type:"transit", cat:"transit", time:"17:30", cost:21, dur:"100 分钟", from:"南澳县城", to:"校门口", note:"20:40 末班车，21:40 到校", short:"南澳 → 校门口"}
+        ]
+      },
+      {
+        id:"D2", date:"11/22", wd:"周六", name:"潮州古城", start:"08:30", end:"22:10", stay:55,
+        items:[
+          {id:"d2t1", type:"transit", cat:"transit", time:"08:30", cost:28, dur:"55 分钟", from:"汕头站", to:"潮州古城", note:"高铁 6 趟/小时，随到随走", short:"汕头 → 潮州"},
+          {id:"d2p1", type:"spot", cat:"ticket", time:"09:20", cost:20, name:"广济桥", dur:"1.5 小时", indoor:false, raw:"八点前上桥人少，十八梭船十点合桥"},
+          {id:"d2p2", type:"spot", cat:"spot", time:"11:20", cost:0, name:"牌坊街", dur:"1.5 小时", indoor:false, raw:"一路 22 座牌坊，逛到中段就够"},
+          {id:"d2p3", type:"spot", cat:"food", time:"12:40", cost:42, name:"午饭 · 老柯牛肉", dur:"1 小时", indoor:true, raw:"吊龙 3 秒捞起，午市不排号"},
+          {id:"d2p4", type:"spot", cat:"spot", time:"14:20", cost:0, name:"西湖公园", dur:"1 小时", indoor:false, raw:"园中有涵碧楼，走一圈刚好"},
+          {id:"d2p5", type:"spot", cat:"spot", time:"16:00", cost:0, name:"凤凰洲", dur:"1 小时", indoor:false, raw:"江心小岛，看韩江落日"},
+          {id:"d2p6", type:"spot", cat:"food", time:"17:40", cost:70, name:"晚饭 · 牛肉火锅", dur:"1.5 小时", indoor:true, raw:"本地人去的店，五点半前有位"},
+          {id:"d2t2", type:"transit", cat:"transit", time:"19:10", cost:28, dur:"55 分钟", from:"潮州站", to:"汕头站", note:"末班 22:10，回汕头住", short:"潮州 → 汕头"}
+        ]
+      },
+      {
+        id:"D3", date:"11/23", wd:"周日", name:"汕头市区", start:"08:40", end:"20:10", stay:0,
+        items:[
+          {id:"d3t1", type:"transit", cat:"transit", time:"08:40", cost:6, dur:"25 分钟", from:"汕头站", to:"小公园", note:"公交 6 路，8 分钟一班", short:"去小公园"},
+          {id:"d3p1", type:"spot", cat:"spot", time:"09:20", cost:0, name:"小公园骑楼", dur:"1.5 小时", indoor:false, raw:"环形骑楼群，早上光打在柱廊上"},
+          {id:"d3p2", type:"spot", cat:"food", time:"11:00", cost:25, name:"老妈宫粽球", dur:"40 分钟", indoor:true, raw:"双烹粽 5 元一个，当轻午饭"},
+          {id:"d3p3", type:"spot", cat:"spot", time:"11:40", cost:0, name:"开埠文化馆", dur:"1 小时", indoor:true, raw:"老邮局改建，刚好躲正午太阳"},
+          {id:"d3p4", type:"transit", cat:"transit", time:"14:00", cost:2, dur:"12 分钟", from:"广场", to:"礐石", note:"轮渡 20 分钟一班，2 元过海", short:"广场轮渡"},
+          {id:"d3p5", type:"spot", cat:"spot", time:"15:00", cost:0, name:"礐石", dur:"1.5 小时", indoor:false, raw:"坐缆车上山，回看内海湾"},
+          {id:"d3p6", type:"spot", cat:"food", time:"18:00", cost:60, name:"晚饭 · 海鲜砂锅", dur:"1.5 小时", indoor:true, raw:"最后一顿，留够时间回校"},
+          {id:"d3t2", type:"transit", cat:"transit", time:"19:40", cost:6, dur:"30 分钟", from:"市区", to:"校门口", note:"19:40 上车，20:10 到校", short:"回校"}
+        ]
+      }
+    ]
+  };
+
+  var CHECKS = [
+    {ok:true,  t:"末班车对得上：南澳 → 校门口 20:40 发车，21:40 到"},
+    {ok:true,  t:"换乘都在 40 分钟内，最长 38 分钟（潮州 → 汕头）"},
+    {ok:true,  t:"人均在预算内，余 ¥103，还剩 17%"},
+    {ok:false, t:"D2 14:00–18:00 中雨，有 2 个室外点位"}
+  ];
+
+  var CANDS = [
+    {name:"潮州木雕馆", sim:92, dist:"800 米 · 步行 10 分钟", price:20, diff:"把两小时的室外换成一层楼的木雕，雨天里最有分量"},
+    {name:"己略黄公祠", sim:78, dist:"打车 12 分钟", price:10, diff:"同一条街的老祠堂，木雕更密，但院子只有半个篮球场大"},
+    {name:"牌坊街茶馆", sim:55, dist:"400 米 · 步行 5 分钟", price:35, diff:"更像坐下来躲雨，不算逛，四个人要 ¥140"}
+  ];
+
+  var EVENTS = [
+    {d:"11/12", t:"20:14", who:"AI", kind:"ai", act:"提议第 1 版：10 个点位 · 人均 ¥486", why:"按 4 人的兴趣标签排序，预算留 20% 余量，先给一个能直接走的版本。", diff:null},
+    {d:"11/12", t:"20:19", who:"我", kind:"me", act:"换掉了石路商圈", why:"离住的地方 4 公里，晚上回程要倒一趟车，不值。", diff:"石路商圈 → 小公园骑楼"},
+    {d:"11/12", t:"20:23", who:"小林", kind:"me", act:"拒绝了网红咖啡街", why:"排队 40 分钟，我们更想多留时间在海边。", diff:"网红咖啡街 → 北回归线广场"},
+    {d:"11/12", t:"20:31", who:"阿May", kind:"me", act:"加进了北回归线广场", why:"日落 17:40，那里视野最开阔，走过去只要 6 分钟。", diff:"新增：北回归线广场 · 40 分钟"},
+    {d:"11/13", t:"09:02", who:"系统", kind:"sys", act:"检测到 D2 下午中雨，提议改线", why:"14:00–18:00 降水 6 毫米，西湖公园与凤凰洲都在室外。", diff:"西湖公园 → 潮州木雕馆；凤凰洲 → 韩文公祠"},
+    {d:"11/13", t:"09:05", who:"我", kind:"me", act:"同意改线", why:"带伞也能走，但鞋湿一整天不划算，室内更稳。", diff:null},
+    {d:"11/13", t:"09:07", who:"阿May", kind:"me", act:"把 D2 出发推到 8:30", why:"早上少赶 20 分钟，能在广济桥开门前到。", diff:"08:00 → 08:30"}
+  ];
+
+  /* ================= state ================= */
+  var S = {
+    tab:"trip",
+    screen:"home",
+    day:0,
+    demo:"normal",
+    statusOpen:false,
+    menu:false,
+    sheet:null,      // 'route' | 'time'
+    drawer:null,     // item id
+    timeFor:null,
+    toast:"",
+    plan:0,          // 0 未改线 / 1 已采纳改线
+    extra:0,         // 预算一键应用的额外花费
+    changed:new Set(),
+    done:new Set(),
+    openEvent:null,
+    openCat:{},
+    qr:false,
+    chip:0,
+    anim:new Set()
+  };
+
+  function $(s,r){ return (r||document).querySelector(s); }
+  function money(n){ return "¥" + n; }
+  function addMin(hhmm, m){
+    var p = hhmm.split(":"), v = (+p[0])*60 + (+p[1]) + m;
+    v = ((v % 1440) + 1440) % 1440;
+    return ("0" + Math.floor(v/60)).slice(-2) + ":" + ("0" + (v%60)).slice(-2);
+  }
+
+  /* 当前生效的点位（改线 / 替换 / 改时间 都在这层叠加） */
+  function curItems(di){
+    return TRIP.days[di].items.map(function(it){
+      var o = {};
+      for (var k in it) o[k] = it[k];
+      if (S.plan === 1 && di === 1) {
+        if (it.id === "d2p4") { o.name="潮州木雕馆"; o.cost=20; o.cat="ticket"; o.indoor=true; o.raw="清末金漆木雕一层楼，室内避雨正好"; o.replaced=true; o.dur="1 小时"; }
+        if (it.id === "d2p5") { o.name="韩文公祠"; o.cost=20; o.cat="ticket"; o.indoor=true; o.raw="祠里看韩愈治潮的老碑，雨声落在瓦上"; o.replaced=true; o.dur="1 小时"; }
+        if (it.type !== "transit" && ["12:40","14:20","16:00","17:40","19:10"].indexOf(it.time) >= 0) o.time = addMin(it.time, 30);
+        if (it.id === "d2t2") o.time = addMin(it.time, 30);
+      }
+      if (S.repl && S.repl[it.id]) {
+        var r = S.repl[it.id];
+        o.name = r.name; o.cost = r.price; o.raw = r.diff; o.replaced = true;
+        o.indoor = true; o.dur = it.dur;
+      }
+      if (S.timeShift && S.timeShift[it.id]) o.time = addMin(o.time, S.timeShift[it.id]);
+      return o;
+    });
+  }
+  function dayItemsSum(items){
+    return items.reduce(function(s,it){ return s + it.cost; }, 0);
+  }
+  function dayTotal(di){
+    var d = TRIP.days[di];
+    return dayItemsSum(curItems(di)) + (d.stay || 0);
+  }
+  function tripTotal(){
+    var t = 0;
+    for (var i=0;i<TRIP.days.length;i++) t += dayTotal(i);
+    return t + S.extra;
+  }
+  function pct(){
+    var p = Math.round(tripTotal() / TRIP.budget * 100);
+    return Math.min(100, p);
+  }
+  function placeCount(){
+    var n = 0;
+    for (var i=0;i<TRIP.days.length;i++) n += curItems(i).filter(function(x){ return x.type==="spot"; }).length;
+    return n;
+  }
+  function catSum(cat){
+    var s = 0;
+    for (var i=0;i<TRIP.days.length;i++){
+      curItems(i).forEach(function(x){ if (x.cat===cat) s += x.cost; });
+      if (cat==="stay") s += TRIP.days[i].stay || 0;
+    }
+    if (cat==="food") s += S.extra;
+    return s;
+  }
+  function catLines(cat){
+    var out = [];
+    for (var i=0;i<TRIP.days.length;i++){
+      curItems(i).forEach(function(x){
+        if (x.cat===cat && x.cost>0) out.push({a:(x.short ? x.short : x.name), b:x.cost});
+      });
+      if (cat==="stay" && TRIP.days[i].stay) out.push({a:TRIP.days[i].name + " 住宿（人均）", b:TRIP.days[i].stay});
+    }
+    if (cat==="food" && S.extra>0) out.push({a:"D3 晚饭加蚝烙（已应用）", b:S.extra});
+    return out;
+  }
+
+  var CAT_LABEL = {food:"餐饮", transit:"交通", stay:"住宿", ticket:"门票"};
+
+  /* ================= icons ================= */
+  var I = {
+    chev:function(s,c){ return '<svg width="'+ (s||16) +'" height="'+ (s||16) +'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="'+(c||"")+'"><path d="m9 5 7 7-7 7"/></svg>'; },
+    back:function(){ return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>'; },
+    dots:function(){ return '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>'; },
+    down:function(){ return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'; },
+    trip:function(){ return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21c4.2-4.4 6.3-7.7 6.3-10.3a6.3 6.3 0 1 0-12.6 0C5.7 13.3 7.8 16.6 12 21Z"/><circle cx="12" cy="10.4" r="2.3"/></svg>'; },
+    money:function(){ return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.2" y="6.4" width="17.6" height="11.6" rx="3"/><path d="M16.2 12.2h1.6"/><path d="M3.2 10h8.4"/></svg>'; },
+    time:function(){ return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6.5" r="1.7"/><circle cx="6" cy="17.5" r="1.7"/><path d="M6 8.2v7.6"/><path d="M10.2 6.5h9M10.2 12h6M10.2 17.5h9"/></svg>'; },
+    share:function(){ return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15.2V4M8.4 7.4 12 3.8l3.6 3.6"/><path d="M4.6 13.4v4.6a2 2 0 0 0 2 2h10.8a2 2 0 0 0 2-2v-4.6"/></svg>'; },
+    check:function(){ return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.5 5 5L20 6.5"/></svg>'; },
+    warn:function(){ return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8.6v4.8"/><circle cx="12" cy="17" r="1" fill="currentColor" stroke="none"/><path d="M12 3.4 21.2 20H2.8L12 3.4Z"/></svg>'; }
+  };
+
+  /* ================= header ================= */
+  function header(o){
+    var left = o.back
+      ? '<button class="iconbtn back" data-act="back" aria-label="返回">' + I.back() + '</button>'
+      : '<div class="brand"><i></i><span>行迹</span></div>';
+    var right = o.menu
+      ? '<button class="iconbtn" data-act="menu" aria-label="更多" aria-expanded="' + S.menu + '">' + I.dots() + '</button>'
+      : '<span style="width:44px"></span>';
+    return '<header class="hd">' +
+      '<div class="hd-row">' + left + right + '</div>' +
+      '<h1 class="t24 hd-title">' + o.title + '</h1>' +
+      '<div class="hd-sub num">' + o.sub + '</div>' +
+      '<div class="hd-line"></div>' +
+      (S.menu ? menuHTML() : '') +
+    '</header>';
+  }
+  function menuHTML(){
+    var opts = [["normal","正常"],["empty","空状态"],["loading","生成中"],["error","网络错误"]];
+    return '<div class="menu" role="menu">' +
+      '<div class="menu-lbl">演示状态</div>' +
+      opts.map(function(o){
+        return '<button class="mi' + (S.demo===o[0]?' on':'') + '" data-act="demo" data-x="' + o[0] + '" role="menuitem">' +
+          '<span>' + o[1] + '</span><span class="tick">' + I.check() + '</span></button>';
+      }).join("") +
+      '<div style="height:1px;background:var(--c-line);margin:5px 8px"></div>' +
+      '<button class="mi" data-act="reset"><span>重置演示</span></button>' +
+    '</div>';
+  }
+
+  /* ================= tabbar ================= */
+  function tabbar(){
+    var tabs = [["trip","行程",I.trip()],["budget","预算",I.money()],["timeline","时间线",I.time()],["export","导出",I.share()]];
+    return tabs.map(function(t){
+      return '<button class="tab' + (S.tab===t[0]?' on':'') + '" data-act="tab" data-x="' + t[0] + '" aria-current="' + (S.tab===t[0]?'page':'false') + '">' +
+        t[2] + '<span>' + t[1] + '</span></button>';
+    }).join("");
+  }
+
+  /* ================= screen: trip ================= */
+  function viewTrip(){
+    var total = tripTotal(), rest = TRIP.budget - total;
+    var html = header({title: TRIP.name, sub: TRIP.from + " — " + TRIP.to + " · " + TRIP.people + " 人 · " + TRIP.region, menu:true});
+
+    html += '<div class="hero card">' +
+      '<div class="hero-top">' +
+        '<div><div class="t11 muted">人均花费</div><div class="hero-num num"><small>¥</small>' + total + '</div></div>' +
+        '<div class="hero-side"><div class="t11 muted">预算 ¥' + TRIP.budget + '</div><div class="v num">' + (rest>=0 ? "余 ¥"+rest : "超 ¥"+(-rest)) + '</div></div>' +
+      '</div>' +
+      '<div class="track"><i style="width:' + pct() + '%"></i></div>' +
+      '<div class="hero-foot t11 muted num"><span>已用 ' + pct() + '%</span><span>' + TRIP.people + ' 人合计 ¥' + (total*TRIP.people) + '</span></div>' +
+    '</div>';
+
+    var warnN = CHECKS.filter(function(c){ return !c.ok; }).length;
+    html += '<div class="strip' + (S.statusOpen?' open':'') + '">' +
+      '<button class="strip-line" data-act="strip" aria-expanded="' + S.statusOpen + '">' +
+        '<span class="txt">' + CHECKS.length + ' 项校验 · ' + (warnN ? warnN + ' 项需注意' : '全部通过') + '</span>' +
+        '<span class="chev">' + I.down() + '</span>' +
+      '</button>' +
+      '<div class="strip-list">' + CHECKS.map(function(c){
+        return '<div class="ck' + (c.ok?'':' warn') + '"><span class="m">' + (c.ok?I.check():I.warn()) + '</span><span class="t">' + c.t + '</span></div>';
+      }).join("") + '</div>' +
+    '</div>';
+
+    if (S.plan === 0) {
+      html += '<button class="warnbar clickable" data-act="route">' +
+        '<span style="color:var(--c-accent);display:flex">' + I.warn() + '</span>' +
+        '<span class="w">D2 下午中雨，14:00–18:00 有 2 个室外点位</span>' +
+        '<span class="go">改线</span>' +
+      '</button>';
+    } else {
+      html += '<div class="warnbar" style="border-color:rgba(47,107,79,.3);background:rgba(47,107,79,.05)">' +
+        '<span style="color:var(--c-primary);display:flex">' + I.check() + '</span>' +
+        '<span class="w" style="color:var(--c-ink)">D2 已改线：2 个室外点位换成了室内</span>' +
+        '<button class="go" data-act="undo-route" style="color:var(--c-muted)">撤销</button>' +
+      '</div>';
+    }
+
+    html += '<div class="sec"><span class="l">行程</span><span class="r num">' + TRIP.days.length + ' 天 · ' + placeCount() + ' 个点位</span></div>';
+
+    html += '<div class="daylist">';
+    html += TRIP.days.map(function(d, i){
+      var n = curItems(i).filter(function(x){ return x.type==="spot"; }).length;
+      return '<button class="daycard clickable" data-act="day" data-x="' + i + '">' +
+        '<span class="dc-i num">' + d.id + '</span>' +
+        '<span class="dc-m">' +
+          '<span class="n">' + d.name + '</span>' +
+          '<span class="s num">' + d.date + ' ' + d.wd + ' · ' + d.start + '–' + d.end + ' · ' + n + ' 个点位</span>' +
+        '</span>' +
+        '<span class="dc-r"><b class="num">¥' + dayTotal(i) + '</b>' + I.chev(15) + '</span>' +
+      '</button>';
+    }).join("");
+    html += '</div>';
+
+    html += '<p class="footnote">数字由点位花费自动累加，改线或替换后即时重算。</p>';
+    return '<div class="page">' + html + '</div>';
+  }
+
+  /* ================= screen: day ================= */
+  function viewDay(){
+    var di = S.day, d = TRIP.days[di], items = curItems(di);
+    var n = items.filter(function(x){ return x.type==="spot"; }).length;
+    var html = header({
+      back:true, menu:true,
+      title: d.name,
+      sub: d.id + " · " + d.date + " " + d.wd + " · " + d.start + "–" + d.end
+    });
+
+    html += '<div class="dsum">' +
+      '<div class="c"><div class="k">当天人均</div><div class="v num">¥' + dayTotal(di) + '</div></div>' +
+      '<div class="c"><div class="k">点位数</div><div class="v num">' + n + ' 个</div></div>' +
+      '<div class="c"><div class="k">室外</div><div class="v num">' + items.filter(function(x){return x.type==="spot"&&!x.indoor;}).length + ' 处</div></div>' +
+    '</div>';
+
+    html += '<div class="tl">' + items.map(function(it){
+      if (it.type === "transit") {
+        return '<div class="trow">' +
+          '<div class="t-time num">' + it.time + '</div>' +
+          '<div class="t-rail"></div>' +
+          '<div class="t-body"><div class="tr">' +
+            '<span class="lbl"><b>' + it.short + '</b><span class="tr-note">' + it.dur + ' · ' + it.note + '</span></span>' +
+            '<span class="cost num">¥' + it.cost + '</span>' +
+          '</div></div>' +
+        '</div>';
+      }
+      var done = S.done.has(it.id);
+      var flash = !!(S.flash && S.flash.has(it.id));
+      var cls = "pcard" + (done?" done":"") + (it.replaced?" replaced":"") + (flash?" is-new":"");
+      return '<div class="trow spot">' +
+        '<div class="t-time num">' + it.time + '</div>' +
+        '<div class="t-rail"></div>' +
+        '<div class="t-body">' +
+          '<article class="' + cls + '">' +
+            '<div class="ph"><h3>' + it.name + (it.replaced?'<span class="badge">已替换</span>':'') + '</h3>' +
+              '<span class="tag">' + (it.indoor?'室内':'室外') + '</span></div>' +
+            '<div class="pmeta num">' + it.dur + '<i>·</i>人均 ¥' + it.cost + '<i>·</i>' + (it.cat==="food"?"餐饮":it.cat==="ticket"?"门票":"游玩") + '</div>' +
+            '<p class="preason">' + it.raw + '</p>' +
+            '<div class="pacts">' +
+              '<button class="pact' + (done?' done':'') + '" data-act="accept" data-x="' + it.id + '">' + (done? I.check()+" 已采纳" : I.check()+" 采纳") + '</button>' +
+              '<button class="pact" data-act="replace" data-x="' + it.id + '">替换</button>' +
+              '<span class="spacer"></span>' +
+              '<button class="pact" data-act="time" data-x="' + it.id + '">改时间</button>' +
+            '</div>' +
+          '</article>' +
+        '</div>' +
+      '</div>';
+    }).join("") + '</div>';
+
+    html += '<p class="footnote">时间列右对齐、宽 44；刻度线对齐在 x=73，卡片左缘 x=85。左侧竖条含义：墨绿=已采纳，琥珀=已替换。</p>';
+    if (S.flash) S.flash.clear();
+    return '<div class="page">' + html + '</div>';
+  }
+
+  /* ================= screen: budget ================= */
+  function viewBudget(){
+    var total = tripTotal(), rest = TRIP.budget - total;
+    var html = header({title:"预算", sub: TRIP.from + " — " + TRIP.to + " · " + TRIP.people + " 人 · 人均预算 ¥" + TRIP.budget, menu:true});
+
+    html += '<div class="hero card" style="padding:16px">' +
+      '<div class="hero-top">' +
+        '<div><div class="t11 muted">人均已用</div><div class="hero-num num" style="font-size:44px"><small>¥</small>' + total + '</div></div>' +
+        '<div class="hero-side"><div class="t11 muted">还剩</div><div class="v num" style="font-size:18px">¥' + rest + '</div></div>' +
+      '</div>' +
+      '<div class="track"><i style="width:' + pct() + '%"></i></div>' +
+      '<div class="hero-foot t11 muted num"><span>已用 ' + pct() + '%</span><span>' + TRIP.people + ' 人合计 ¥' + (total*TRIP.people) + '</span></div>' +
+    '</div>';
+
+    var anyOpen = !!(S.openCat.food || S.openCat.transit || S.openCat.stay || S.openCat.ticket);
+    html += '<div class="sec"><span class="l">分类</span><span class="r">' + (anyOpen ? "点收起" : "点开看明细") + '</span></div>';
+    html += '<div class="catlist">';
+    html += ["food","transit","stay","ticket"].map(function(cat){
+      var v = catSum(cat), p = total ? Math.round(v/total*100) : 0, open = !!S.openCat[cat];
+      var lines = catLines(cat);
+      return '<div class="cat' + (open?' open':'') + '">' +
+        '<button class="cat-h" data-act="cat" data-x="' + cat + '" aria-expanded="' + open + '">' +
+          '<span class="nm">' + CAT_LABEL[cat] + '</span>' +
+          '<span class="bar"><i style="width:' + (v/Math.max(1,Math.max.apply(null,[catSum("food"),catSum("transit"),catSum("stay"),catSum("ticket")]))) * 100 + '%"></i></span>' +
+          '<span class="amt num">¥' + v + '</span>' +
+          '<span class="pc num">' + p + '%</span>' +
+        '</button>' +
+        '<div class="cat-b">' + lines.map(function(l){
+          return '<div class="line"><span class="a">' + l.a + '</span><span class="b num">¥' + l.b + '</span></div>';
+        }).join("") + '</div>' +
+      '</div>';
+    }).join("");
+    html += '</div>';
+
+    html += '<div class="tip">' +
+      '<div class="k">' + (S.extra ? "已经加上了" : "还能怎么花") + '</div>' +
+      '<div class="v">' + (S.extra
+        ? 'D3 晚饭多了一份蚝烙，人均 <b class="num">¥' + total + '</b>，还剩 <b class="num">¥' + rest + '</b>。'
+        : '还剩 <b class="num">¥' + rest + '</b>。D3 晚饭加一份蚝烙，四个人多花 <b class="num">¥28</b>，人均到 <b class="num">¥' + (total+28) + '</b>。') + '</div>' +
+      '<div class="btn-row"><button class="btn ' + (S.extra ? "btn-g" : "btn-p") + '" data-act="apply">' + (S.extra? "撤销这一笔" : "一键应用") + '</button></div>' +
+      '<div class="t11 muted" style="margin-top:10px">' + (S.extra ? "撤销后回到 ¥" + (total-28) + "，其余安排不变。" : "应用只改这一版，随时可撤销。") + '</div>' +
+    '</div>';
+    return '<div class="page">' + html + '</div>';
+  }
+
+  /* ================= screen: timeline ================= */
+  function viewTimeline(){
+    var html = header({title:"决策时间线", sub:"谁在什么时候改了什么，以及为什么", menu:true});
+    html += '<div class="ev-stat">' +
+      '<div class="c"><div class="v num">' + TRIP.days.length + ' 天</div><div class="k">总天数</div></div>' +
+      '<div class="c"><div class="v num">' + placeCount() + '</div><div class="k">个点位</div></div>' +
+      '<div class="c"><div class="v num">6</div><div class="k">次修改</div></div>' +
+      '<div class="c"><div class="v num">4</div><div class="k">版 AI 提议</div></div>' +
+    '</div>' +
+    '<div class="t11 muted" style="margin-top:-8px;margin-bottom:4px">AI 提议 4 版，最终采用第 3 版。</div>';
+
+    html += EVENTS.map(function(e, i){
+      var open = S.openEvent === i;
+      var kind = e.kind === "ai" ? "提议" : (e.kind === "sys" ? "检测" : "修改");
+      return '<div class="ev clickable' + (open?' open':'') + '" data-act="ev" data-x="' + i + '" role="button" tabindex="0" aria-expanded="' + open + '" aria-label="' + e.act + '">' +
+        '<span class="ev-l"><span class="d num">' + e.d + '</span><span class="t num">' + e.t + '</span></span>' +
+        '<span class="ev-r">' +
+          '<span class="dot ' + e.kind + '"></span>' +
+          '<span class="ev-h"><span class="ev-who ' + e.kind + '">' + e.who + '</span><span class="t11 muted">' + kind + '</span>' + I.chev(13, "ch") + '</span>' +
+          '<span class="ev-act">' + e.act + '</span>' +
+          '<span class="ev-why">' +
+            '<span class="r">' + e.why + '</span>' +
+            (e.diff ? '<span class="d"><span>改前 / 改后</span><b>' + e.diff + '</b></span>' : '') +
+          '</span>' +
+        '</span>' +
+      '</div>';
+    }).join("");
+
+    html += '<p class="footnote">AI 用墨绿点，人用空心点，系统用虚线圈。四要素固定为：谁、什么时候、改了什么、为什么。</p>';
+    return '<div class="page">' + html + '</div>';
+  }
+
+  /* ================= screen: export ================= */
+  function viewExport(){
+    var total = tripTotal();
+    var html = header({title:"导出", sub:"长图 · 文本 · 二维码", menu:true});
+    html += '<div class="xwrap"><div class="xcard">' +
+      '<div class="xc-k">行 迹 · 汕 大 版</div>' +
+      '<div class="xc-t">' + TRIP.name + '</div>' +
+      '<div class="xc-s num">' + TRIP.from + " — " + TRIP.to + " · " + TRIP.people + " 人 · " + TRIP.region + '</div>' +
+      '<div class="xc-num num">¥' + total + '<span style="font-size:11px;font-weight:500;color:var(--c-muted)"> / 人</span></div>' +
+      '<div class="xc-days">' + TRIP.days.map(function(d,i){
+        var sp = curItems(i).filter(function(x){ return x.type==="spot"; });
+        return '<div class="xd"><b>' + d.id + '</b><span>' + d.name + '<br>' + d.date + ' · ' + sp.length + ' 个点位 · ¥' + dayTotal(i) +
+          '<br><i class="sp">' + sp.slice(0,3).map(function(x){ return x.name; }).join(" · ") + '</i></span></div>';
+      }).join("") + '</div>' +
+      '<div class="xc-f num"><span>行迹 · XINGJI</span><span>' + TRIP.people + ' 人 · 3 天</span></div>' +
+    '</div></div>';
+
+    html += '<div class="btn-row" style="margin-top:18px"><button class="btn btn-p" data-act="save">保存长图</button></div>';
+    html += '<div class="btn-row"><button class="btn btn-g" data-act="copy">复制行程文本</button><button class="btn btn-g" data-act="qr">' + (S.qr?"收起二维码":"分享二维码") + '</button></div>';
+
+    if (S.qr) {
+      html += '<div class="qr"><div class="g">' + qrCells() + '</div></div><div class="qr-cap">扫码打开 · 4 人共同查看</div>';
+    }
+
+    html += '<p class="footnote">导出为纯前端预览：长图 2:3，1080×1620；文本按「天 / 时间 / 点位 / 理由」排版。演示里不产生真实文件。</p>';
+    return '<div class="page">' + html + '</div>';
+  }
+
+  function qrCells(){
+    var n = 21, out = "", i, j;
+    function finder(x,y){
+      var ax = x<7 ? x : (x>=n-7 ? x-(n-7) : -1);
+      var ay = y<7 ? y : (y>=n-7 ? y-(n-7) : -1);
+      if (ax<0 || ay<0) return -1;
+      var ring = (ax===0||ax===6||ay===0||ay===6);
+      var core = (ax>=2&&ax<=4&&ay>=2&&ay<=4);
+      return (ring||core) ? 1 : 0;
+    }
+    for (j=0;j<n;j++){
+      for (i=0;i<n;i++){
+        var f = finder(i,j), on;
+        if (f >= 0) on = f === 1;
+        else {
+          var v = Math.sin(i*12.9898 + j*78.233) * 43758.5453;
+          on = (v - Math.floor(v)) > 0.52;
+        }
+        out += '<i class="' + (on?'on':'') + '"></i>';
+      }
+    }
+    return out;
+  }
+
+  /* ================= states ================= */
+  function headerBare(){
+    return '<header class="hd" style="padding-bottom:0"><div class="hd-row">' +
+      '<div class="brand"><i></i><span>行迹</span></div>' +
+      '<button class="iconbtn" data-act="menu" aria-label="更多">' + I.dots() + '</button>' +
+    '</div>' + (S.menu ? menuHTML() : '') + '</header>';
+  }
+
+  function viewLoading(){
+    return '<div class="page">' + headerBare() +
+      '<div class="center" style="min-height:639px">' +
+      '<div class="rings"><i></i><i></i><i></i><span class="pin">' + I.trip() + '</span></div>' +
+      '<div class="empty-t">正在排这三天</div>' +
+      '<div class="gen" style="margin-top:22px;width:100%;max-width:278px;text-align:left">' +
+        '<div class="grow"><span class="gdot"></span><span class="gtx">读取 4 个人的偏好：<b>看海 · 老城 · 不赶路</b></span></div>' +
+        '<div class="grow"><span class="gdot"></span><span class="gtx">核对了 <b>12 班车</b> 的末班时间</span></div>' +
+        '<div class="grow"><span class="gdot"></span><span class="gtx">为 D2 中雨留了 <b>2 个室内备选</b></span></div>' +
+      '</div>' +
+      '<div class="track" style="margin-top:26px;width:100%;max-width:278px"><i style="width:0;animation:lp 2.6s linear forwards"></i></div>' +
+      '<div class="empty-s num" style="margin-top:10px;font-size:11px">预计 6 秒 · 已用 2 秒</div>' +
+    '</div></div>';
+  }
+
+  function viewEmpty(){
+    var chips = ["南澳一日","潮州古城","汕头市区"];
+    return '<div class="page">' + headerBare() +
+      '<div class="center" style="min-height:639px;padding-top:0">' +
+      '<div class="rings"><i></i><i></i><i></i><span class="pin">' + I.trip() + '</span></div>' +
+      '<div class="empty-t">还没有行程</div>' +
+      '<div class="empty-s">说一句想去哪、几个人、什么时候，剩下的交给行迹。下面是三个从汕大出发的现成开头。</div>' +
+      '<div class="chips">' + chips.map(function(c,i){
+        return '<button class="chip' + (S.chip===i?' on':'') + '" data-act="chip" data-x="' + i + '">' + c + '</button>';
+      }).join("") + '</div>' +
+      '<button class="btn btn-p empty-btn" data-act="generate">按「' + chips[S.chip] + '」生成行程</button>' +
+      '<div class="t11 muted" style="margin-top:16px">四个 tab 都能点，右上角 ⋯ 可切换演示状态</div>' +
+    '</div></div>';
+  }
+
+  function viewError(){
+    return '<div class="page">' + header({title:TRIP.name, sub:"上次同步 · 今天 09:07", menu:true}) +
+      '<div class="errbox">' +
+        '<div class="h">' + I.warn() + ' 连不上服务器</div>' +
+        '<div class="p">行程已经保存在本地，改动也还在。网络恢复后会自动同步，不会覆盖你在别处改的内容。</div>' +
+      '</div>' +
+      '<div class="card" style="margin-top:12px">' +
+        '<div class="t11 muted">本地最后一份</div>' +
+        '<div class="t15" style="margin-top:4px">' + TRIP.name + ' · 3 天 · 人均 ¥' + tripTotal() + '</div>' +
+        '<div class="skel" style="width:72%"></div><div class="skel" style="width:54%"></div><div class="skel" style="width:63%"></div>' +
+      '</div>' +
+      '<div class="card" style="margin-top:10px;padding:6px 14px">' +
+        '<div class="line"><span class="a">2 个点位替换</span><span class="b">待上传</span></div>' +
+        '<div class="line"><span class="a">1 处时间调整</span><span class="b">待上传</span></div>' +
+        '<div class="line"><span class="a">预算提醒已确认</span><span class="b">已同步</span></div>' +
+      '</div>' +
+      '<div class="btn-row" style="margin-top:16px"><button class="btn btn-g" data-act="demo" data-x="normal">看本地副本</button><button class="btn btn-p" data-act="retry">重试</button></div>' +
+    '</div>';
+  }
+
+  /* ================= overlays ================= */
+  function routeSheet(){
+    var d2 = TRIP.days[1];
+    return '<div class="scrim" data-act="close"></div>' +
+    '<div class="sheet" role="dialog" aria-label="改线提议">' +
+      '<div class="grab"></div>' +
+      '<div class="sh-h"><div><div class="sh-t">改线提议</div><div class="sh-s">D2 11/22 · 系统检测到 14:00–18:00 中雨</div></div>' +
+        '<button class="iconbtn" data-act="close" aria-label="关闭">' + I.down() + '</button></div>' +
+      '<div class="sh-body">' +
+        '<div class="sum3">' +
+          '<div class="r"><span class="k">保留</span><span class="v">3 个点位不变</span></div>' +
+          '<div class="r"><span class="k">时间</span><span class="v">14:00 之后整体后移 30 分钟</span></div>' +
+          '<div class="r"><span class="k">替换</span><span class="v">2 个室外 → 室内</span></div>' +
+        '</div>' +
+        '<div class="diffrow">' +
+          '<div class="d-old">14:20 西湖公园 · 1 小时 · 室外</div>' +
+          '<div class="d-new"><span class="ar">↓</span><b style="font-weight:500">14:50 潮州木雕馆</b><div class="t11 muted" style="margin-top:3px">室内 · ¥20 · 800 米，步行 10 分钟</div></div>' +
+          '<div class="d-old" style="margin-top:6px">16:00 凤凰洲 · 1 小时 · 室外</div>' +
+          '<div class="d-new"><span class="ar">↓</span><b style="font-weight:500">16:30 韩文公祠</b><div class="t11 muted" style="margin-top:3px">室内 · ¥20 · 1.2 公里，打车 6 分钟</div></div>' +
+        '</div>' +
+        '<div class="t13 muted" style="margin-top:14px;line-height:1.65">人均 +¥40 → ¥' + (tripTotal()+40) + '，步行少 1.2 公里。原方案仍可撤销。</div>' +
+        '<div class="btn-row" style="margin-top:18px">' +
+          '<button class="btn btn-g" data-act="close" style="flex:0 0 108px">撤销</button>' +
+          '<button class="btn btn-p" data-act="apply-route">采纳改线</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function replaceSheet(){
+    var it = findItem(S.drawer);
+    if (!it) return "";
+    return '<div class="scrim" data-act="close"></div>' +
+    '<div class="sheet" role="dialog" aria-label="替换点位">' +
+      '<div class="grab"></div>' +
+      '<div class="sh-h"><div><div class="sh-t">替换 · ' + it.name + '</div><div class="sh-s num">' + it.time + ' · ' + it.dur + ' · 人均 ¥' + it.cost + ' · ' + (it.indoor?'室内':'室外') + '</div></div>' +
+        '<button class="iconbtn" data-act="close" aria-label="关闭">' + I.down() + '</button></div>' +
+      '<div class="sh-body">' +
+        '<div class="t11 muted" style="margin-bottom:2px">3 个相近的选择，按相似度排序</div>' +
+        CANDS.map(function(c,i){
+          return '<button class="cand" data-act="pick" data-x="' + i + '">' +
+            '<span class="pc"><span class="nm">' + c.name + '</span>' +
+              '<span class="mt"><span>' + c.dist + '</span><span>人均 ¥' + c.price + '</span></span>' +
+              '<span class="df">' + c.diff + '</span></span>' +
+            '<span class="sim"><b class="num">' + c.sim + '%</b><i>相似</i><span class="simbar"><i style="width:' + c.sim + '%"></i></span></span>' +
+          '</button>';
+        }).join("") +
+        '<button class="btn btn-g" data-act="close" style="margin-top:16px">都不换，保留原计划</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function timeSheet(){
+    var it = findItem(S.timeFor);
+    if (!it) return "";
+    var opts = [["-30","提前 30 分钟","08:20 就要出门，早餐得在路上解决"],["30","推后 30 分钟","室内点位，晚半小时不影响光线"],["60","推后 1 小时","后来要赶 20:40 的末班车，风险变大"]];
+    return '<div class="scrim" data-act="close"></div>' +
+    '<div class="sheet" role="dialog" aria-label="改时间">' +
+      '<div class="grab"></div>' +
+      '<div class="sh-h"><div><div class="sh-t">改时间 · ' + it.name + '</div><div class="sh-s num">现在 ' + it.time + ' · 时长 ' + it.dur + '</div></div>' +
+        '<button class="iconbtn" data-act="close" aria-label="关闭">' + I.down() + '</button></div>' +
+      '<div class="sh-body">' +
+        opts.map(function(o,i){
+          return '<button class="cand" data-act="shift" data-x="' + o[0] + '" style="align-items:center">' +
+            '<span class="pc"><span class="nm">' + o[1] + '</span><span class="df">' + o[2] + '</span></span>' +
+            '<span class="sim num" style="font-size:13px;color:var(--c-muted)">' + addMin(it.time, +o[0]) + '</span>' +
+          '</button>';
+        }).join("") +
+      '</div>' +
+    '</div>';
+  }
+
+  function findItem(id){
+    for (var i=0;i<TRIP.days.length;i++){
+      var arr = curItems(i);
+      for (var j=0;j<arr.length;j++) if (arr[j].id === id) return arr[j];
+    }
+    return null;
+  }
+
+  /* ================= render ================= */
+  function view(){
+    if (S.demo === "loading") return viewLoading();
+    if (S.demo === "empty") return viewEmpty();
+    if (S.demo === "error") return viewError();
+    if (S.screen === "day") return viewDay();
+    switch (S.tab) {
+      case "budget": return viewBudget();
+      case "timeline": return viewTimeline();
+      case "export": return viewExport();
+      default: return viewTrip();
+    }
+  }
+
+  function render(){
+    var app = $("#app");
+    var scr = $("#screen");
+    var key = S.demo + "|" + S.screen + "|" + S.tab + "|" + S.day;
+    var keep = (key === S.lastKey);
+    var top = scr ? scr.scrollTop : 0;
+
+    app.innerHTML = view();
+    if (S.anim) S.anim.clear();
+    $("#tabbar").innerHTML = tabbar();
+
+    var ov = "";
+    if (S.sheet === "route") ov += routeSheet();
+    if (S.sheet === "time") ov += timeSheet();
+    if (S.drawer) ov += replaceSheet();
+    if (S.toast) ov += '<div class="toast">' + S.toast + (S.toastUndo ? '<button data-act="toast-undo">撤销</button>' : '') + '</div>';
+    $("#overlays").innerHTML = ov;
+
+    S.lastKey = key;
+    if (scr) scr.scrollTop = keep ? top : 0;
+  }
+
+  function toast(msg, undo){
+    S.toast = msg;
+    S.toastUndo = !!undo;
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function(){ S.toast = ""; render(); }, 2600);
+    render();
+  }
+
+  function origTime(id){
+    for (var i=0;i<TRIP.days.length;i++){
+      var arr = TRIP.days[i].items;
+      for (var j=0;j<arr.length;j++) if (arr[j].id === id) return arr[j].time;
+    }
+    return "00:00";
+  }
+
+  function go(tab){
+    S.tab = tab; S.screen = "home"; S.menu = false;
+    S.sheet = null; S.drawer = null;
+    render();
+  }
+
+  /* ================= events ================= */
+  document.addEventListener("click", function(e){
+    var el = e.target.closest("[data-act]");
+    if (!el) { if (S.menu) { S.menu = false; render(); } return; }
+    var act = el.getAttribute("data-act");
+    var x = el.getAttribute("data-x");
+
+    switch (act) {
+      case "tab": go(x); break;
+      case "menu": S.menu = !S.menu; render(); break;
+      case "demo":
+        S.demo = x; S.menu = false; S.screen = "home";
+        if (x === "loading") { render(); setTimeout(function(){ S.demo = "normal"; S.tab = "trip"; render(); }, 2800); }
+        else render();
+        break;
+      case "reset":
+        S.plan = 0; S.extra = 0; S.done = new Set(); S.changed = new Set();
+        S.demo = "normal"; S.menu = false; S.screen = "home"; S.tab = "trip"; S.qr = false;
+        render(); break;
+      case "day": S.day = +x; S.screen = "day"; S.menu = false; render(); break;
+      case "back": S.screen = "home"; S.menu = false; render(); break;
+      case "strip": S.statusOpen = !S.statusOpen; render(); break;
+      case "route": S.sheet = "route"; render(); break;
+      case "apply-route":
+        S.plan = 1; S.sheet = null;
+        S.flash = new Set(["d2p4","d2p5"]);
+        render();
+        toast("已采纳改线 · 2 个点位换成室内", true);
+        break;
+      case "undo-route": S.plan = 0; render(); toast("已撤销改线"); break;
+      case "close": S.sheet = null; S.drawer = null; render(); break;
+      case "replace": S.drawer = x; render(); break;
+      case "pick": {
+        var pid = S.drawer;
+        var c = CANDS[+x];
+        S.repl = S.repl || {};
+        S.repl[pid] = c;
+        S.drawer = null;
+        if (!S.flash) S.flash = new Set();
+        S.flash.add(pid);
+        render();
+        toast("已替换为 " + c.name, true);
+        break;
+      }
+      case "accept": {
+        if (S.done.has(x)) { S.done.delete(x); } else { S.done.add(x); }
+        render();
+        if (S.done.has(x)) toast("已采纳 " + (findItem(x)||{}).name);
+        break;
+      }
+      case "time": S.timeFor = x; S.sheet = "time"; render(); break;
+      case "shift": {
+        S.timeShift = S.timeShift || {};
+        S.timeShift[S.timeFor] = +x;
+        S.sheet = null;
+        S.flash = new Set([S.timeFor]);
+        render(); toast("时间改为 " + addMin(origTime(S.timeFor), +x));
+        break;
+      }
+      case "cat": S.openCat[x] = !S.openCat[x]; render(); break;
+      case "apply":
+        S.extra = S.extra ? 0 : 28;
+        render();
+        toast(S.extra ? "已加蚝烙 · 人均 ¥" + tripTotal() : "已撤销");
+        break;
+      case "ev": S.openEvent = (S.openEvent === +x ? null : +x); render(); break;
+      case "chip": S.chip = +x; render(); break;
+      case "generate":
+        S.demo = "loading"; render();
+        setTimeout(function(){ S.demo = "normal"; S.tab = "trip"; S.screen = "home"; render(); }, 2800);
+        break;
+      case "retry":
+        S.demo = "loading"; render();
+        setTimeout(function(){ S.demo = "normal"; render(); }, 1800);
+        break;
+      case "save": toast("长图已生成 · 1080×1620"); break;
+      case "copy": toast("行程文本已复制"); break;
+      case "qr": S.qr = !S.qr; render(); break;
+      case "toast-undo":
+        if (S.toastUndo) {
+          S.plan = 0; S.extra = 0; S.repl = {}; S.timeShift = {};
+          S.done = new Set(); S.changed = new Set();
+        }
+        S.toast = ""; render();
+        break;
+    }
+  });
+
+  document.addEventListener("keydown", function(e){
+    if ((e.key === "Enter" || e.key === " ") && e.target && e.target.getAttribute && e.target.getAttribute("role") === "button") {
+      e.preventDefault(); e.target.click(); return;
+    }
+    if (e.key >= "1" && e.key <= "4") {
+      var map = ["trip","budget","timeline","export"];
+      go(map[+e.key - 1]);
+    }
+    if (e.key === "Escape") {
+      if (S.sheet || S.drawer) { S.sheet = null; S.drawer = null; render(); }
+      else if (S.menu) { S.menu = false; render(); }
+      else if (S.screen === "day") { S.screen = "home"; render(); }
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

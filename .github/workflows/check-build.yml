@@ -1,0 +1,34 @@
+name: 检查生成文件
+
+# 目的：拦住"手改 index.html"和"改了 src 忘了构建"这两种最常见的团灭事故。
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  verify-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: 从 src 重新构建
+        working-directory: 08-设计壳/行迹
+        run: node src/_build.js
+
+      - name: 对比 src 与 index*.html 是否一致
+        working-directory: 08-设计壳/行迹
+        run: |
+          if ! git diff --quiet -- index.html index-paper.html index-night.html; then
+            echo "::error::index*.html 和 src/ 对不上。"
+            echo "要么是直接手改了产物，要么是改了 src/ 但忘了构建。"
+            git --no-pager diff --stat -- index.html index-paper.html index-night.html
+            echo "本地修复：cd 08-设计壳/行迹 && node src/_build.js，把三个 index*.html 一起提交。"
+            exit 1
+          fi
+          echo "✅ 三个 index*.html 与 src/ 一致"

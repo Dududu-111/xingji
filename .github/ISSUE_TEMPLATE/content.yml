@@ -1,0 +1,50 @@
+name: 📝 内容与资料
+description: 点位信息错了、缺文案、数据来源要补
+title: "[内容] "
+labels: ["content"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 哪一类
+      options:
+        - 点位信息（坐标 / 门票 / 开放时间 / 耗时）
+        - 文案
+        - 数据来源与引用
+        - 文档章节（01–08 号 md）
+    validations:
+      required: true
+
+  - type: input
+    id: where
+    attributes:
+      label: 具体在哪
+      description: 文件名 + 第几节 / 第几行，或「潮州 · 广济桥 那张卡」。
+      placeholder: 08-设计壳/行迹/src/_app.js 里的 POINTS 数组，广济桥那条
+    validations:
+      required: true
+
+  - type: textarea
+    id: now
+    attributes:
+      label: 现在写的是什么
+      placeholder: 门票 0 元
+    validations:
+      required: true
+
+  - type: textarea
+    id: should
+    attributes:
+      label: 应该是什么
+      placeholder: 门票 20 元（含广济桥上楼）
+    validations:
+      required: true
+
+  - type: input
+    id: source
+    attributes:
+      label: 依据（链接 / 官方公众号 / 现场照片）
+      description: 没有依据的修改一律不收——我们是"带证据"的行程，不是猜的。
+      placeholder: https://…
+    validations:
+      required: true

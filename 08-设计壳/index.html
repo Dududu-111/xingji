@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>行迹 · 设计壳 v1.0 — 两版对照</title>
+<style>
+  :root{
+    --ink:#1F2421; --muted:#6B7370; --line:#E4E1DB; --paper:#EFEDE8;
+    --green:#2F6B4F; --amber:#E8A33D;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:var(--paper); color:var(--ink);
+    font-family:-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+    padding:48px 32px 72px;
+  }
+  .wrap{max-width:1180px;margin:0 auto}
+  .kick{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.26em;color:var(--muted)}
+  .kick i{display:block;width:3px;height:14px;background:var(--green);border-radius:1px}
+  h1{margin:14px 0 6px;font-size:34px;font-weight:700;letter-spacing:-.028em}
+  .lead{margin:0;font-size:14px;line-height:1.7;color:var(--muted);max-width:640px}
+  .lead b{color:var(--ink);font-weight:500}
+
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:36px}
+  @media (max-width:900px){.grid{grid-template-columns:1fr}}
+
+  .col{background:#fff;border:1px solid var(--line);border-radius:20px;padding:22px 22px 20px;display:flex;flex-direction:column}
+  .col h2{margin:0;font-size:19px;font-weight:600;letter-spacing:-.01em}
+  .col .tag{display:inline-block;align-self:flex-start;margin-top:8px;font-size:11px;letter-spacing:.06em;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:2px 7px}
+  .col ul{margin:14px 0 0;padding:0;list-style:none}
+  .col li{font-size:13px;line-height:1.7;color:var(--muted);padding-left:14px;position:relative}
+  .col li::before{content:"";position:absolute;left:2px;top:9px;width:4px;height:1px;background:#C9CFCA}
+  .col li b{color:var(--ink);font-weight:500}
+
+  .screen{
+    margin-top:18px;background:var(--paper);border-radius:14px;overflow:hidden;
+    height:720px;display:flex;justify-content:center;align-items:flex-start;position:relative;background:#E9E7E2;
+  }
+  .screen iframe{
+    border:0;width:540px;height:962px;flex:0 0 auto;
+    transform:scale(.748);transform-origin:top center;
+  }
+  .screen img{display:block;width:auto;height:700px}
+
+  .actions{display:flex;gap:10px;margin-top:16px}
+  .btn{
+    flex:1;height:46px;border-radius:23px;display:flex;align-items:center;justify-content:center;
+    font-size:14px;font-weight:500;text-decoration:none;color:var(--ink);
+    background:#F1EFEA;border:1px solid transparent;transition:transform .12s ease,background .12s ease;
+  }
+  .btn:hover{background:#EAE7E1}
+  .btn:active{transform:scale(.98)}
+  .btn.primary{background:var(--green);color:#fff}
+  .btn.primary:hover{background:#285c44}
+
+  table{width:100%;border-collapse:collapse;margin-top:40px;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  th,td{text-align:left;padding:12px 16px;font-size:13px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:11px;letter-spacing:.1em;color:var(--muted);font-weight:500;background:#FCFBF9}
+  tr:last-child td{border-bottom:0}
+  td:first-child{color:var(--muted);width:132px}
+  td b{font-weight:500}
+
+  .foot{margin-top:26px;font-size:12px;line-height:1.8;color:var(--muted)}
+  .foot a{color:var(--green);text-decoration:none;border-bottom:1px solid rgba(47,107,79,.3)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="kick"><i></i><span>行迹 · 汕大版</span></div>
+  <h1>设计壳 v1.0 — 两版对照</h1>
+  <p class="lead">同一份数据、同一套交互，只换底盘。<b>三个骨架屏</b>（行程总览 / 单日详情 / 导出）加替换抽屉、改线确认、预算、时间线，共 14 个状态可点可滚。下面两块是活的页面，可以直接在里面点。</p>
+
+  <div class="grid">
+    <section class="col">
+      <h2>A 版 · 纸 + 发丝线</h2>
+      <span class="tag">底盘：Notion</span>
+      <ul>
+        <li><b>每张卡一条 1px 描边</b>，零阴影，层级靠线不靠阴影</li>
+        <li>信息密度高，一屏能读完三天</li>
+        <li>标题 24px，人均数字 38–44px</li>
+      </ul>
+      <div class="screen"><iframe src="shell.html" title="A 版" loading="lazy" scrolling="no"></iframe></div>
+      <div class="actions">
+        <a class="btn primary" href="shell.html" target="_blank" rel="noopener">打开 A 版</a>
+        <a class="btn" href="shots/01-trip.png" target="_blank" rel="noopener">看截图</a>
+      </div>
+    </section>
+
+    <section class="col">
+      <h2>B 版 · 留白 + 分组</h2>
+      <span class="tag">底盘：Apple</span>
+      <ul>
+        <li><b>描边全去掉</b>，只留一层几乎看不见的投影</li>
+        <li>三张日卡并成一块，分隔线内缩到文字起点</li>
+        <li>标题 28px，人均数字 48px，按钮 52px</li>
+      </ul>
+      <div class="screen"><iframe src="shell-apple.html" title="B 版" loading="lazy" scrolling="no"></iframe></div>
+      <div class="actions">
+        <a class="btn primary" href="shell-apple.html" target="_blank" rel="noopener">打开 B 版</a>
+        <a class="btn" href="shots-apple/01-trip.png" target="_blank" rel="noopener">看截图</a>
+      </div>
+    </section>
+  </div>
+
+  <table>
+    <tr><th>项</th><th>A 版 · Notion 底盘</th><th>B 版 · Apple 底盘</th></tr>
+    <tr><td>画布</td><td>#F7F6F3，纸感</td><td>#F4F2EE，更沉，让白卡浮起来</td></tr>
+    <tr><td>卡片</td><td>1px #E8E6E1 描边，12 圆角，零阴影</td><td>无描边，18–20 圆角，一层弱投影</td></tr>
+    <tr><td>列表</td><td>同级卡各自独立，间距 8</td><td>并成一块，分隔线内缩到文字起点</td></tr>
+    <tr><td>字级</td><td>标题 24 / 数字 38–44</td><td>标题 28 / 数字 48</td></tr>
+    <tr><td>按钮</td><td>高 50，24 圆角，实心墨绿</td><td>高 52，26 圆角，实心墨绿；次按钮无描边灰底</td></tr>
+    <tr><td>底部 tab</td><td>1px 顶线，与纸同色</td><td>无顶线，毛玻璃</td></tr>
+    <tr><td>状态提醒</td><td>2px 琥珀竖条</td><td>6px 琥珀圆点</td></tr>
+  </table>
+
+  <p class="foot">
+    交付物：<a href="shell.html">shell.html</a>（A）、<a href="shell-apple.html">shell-apple.html</a>（B）、<a href="README.md">README.md</a>、<a href="tokens.md">tokens.md</a>，
+    截图在 <a href="shots/">shots/</a> 与 <a href="shots-apple/">shots-apple/</a> 各 14 张（402×874 @2x）。
+    B 版由 <code>_build_apple.py</code> 从 <code>skin-apple.css</code> 生成，改 A 版后重跑一次即可同步。
+  </p>
+</div>
+</body>
+</html>

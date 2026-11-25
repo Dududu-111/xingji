@@ -1,0 +1,118 @@
+body[data-skin="apple"]{
+  --c-bg:#F4F2EE;
+  --c-line:#E9E6E0;
+  --c-muted:#787D7A;
+  --r-card:18px;
+  --pad:20px;
+  background:#E9E7E2;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* 页头：大标题，去掉分隔线，靠渐变收边 */
+body[data-skin="apple"] .hd{padding:2px 20px 8px;background:linear-gradient(to bottom,var(--c-bg) 0%,var(--c-bg) 86%,rgba(244,242,238,0) 100%)}
+body[data-skin="apple"] .brand i{height:12px;width:3px;border-radius:1.5px}
+body[data-skin="apple"] .brand span{font-size:10px;letter-spacing:.2em}
+body[data-skin="apple"] .hd-title{font-size:28px;font-weight:700;letter-spacing:-.022em;margin:10px 0 5px}
+body[data-skin="apple"] .hd-sub{font-size:12px}
+body[data-skin="apple"] .hd-line{display:none}
+body[data-skin="apple"] .iconbtn:active{background:rgba(31,36,33,.06)}
+
+/* 卡片：无描边，只留一层几乎看不见的投影 */
+body[data-skin="apple"] .card,
+body[data-skin="apple"] .pcard,
+body[data-skin="apple"] .strip,
+body[data-skin="apple"] .warnbar,
+body[data-skin="apple"] .dsum,
+body[data-skin="apple"] .cat,
+body[data-skin="apple"] .tip,
+body[data-skin="apple"] .daylist{
+  border:0;
+  box-shadow:0 1px 2px rgba(24,28,26,.045),0 10px 24px -18px rgba(24,28,26,.22);
+}
+body[data-skin="apple"] .card{padding:16px}
+body[data-skin="apple"] .hero{padding:18px 16px}
+body[data-skin="apple"] .hero-num{font-size:48px;font-weight:700;margin-top:6px}
+body[data-skin="apple"] .hero-num small{font-size:20px;font-weight:500;margin-right:3px}
+body[data-skin="apple"] .hero-side .v{font-size:16px}
+body[data-skin="apple"] .track{height:4px;margin-top:16px}
+body[data-skin="apple"] .hero-foot{margin-top:12px;font-size:12px}
+
+/* 状态条：用圆点代替竖条 */
+body[data-skin="apple"] .strip-line{padding:15px 16px;min-height:52px}
+body[data-skin="apple"] .strip-line::before{left:16px;width:6px;height:6px;border-radius:50%}
+body[data-skin="apple"] .strip-line .txt{font-size:14px;padding-left:16px}
+body[data-skin="apple"] .strip-list{padding:2px 16px 10px}
+body[data-skin="apple"] .ck{font-size:13px;padding:10px 0}
+body[data-skin="apple"] .warnbar{padding:15px 16px;min-height:52px;background:#fff}
+body[data-skin="apple"] .warnbar .w{font-size:13px;color:var(--c-ink)}
+body[data-skin="apple"] .warnbar .go{font-size:14px;font-weight:500}
+
+/* 分组列表：三张卡并成一块，分隔线内缩 */
+body[data-skin="apple"] .sec{margin:26px 0 10px}
+body[data-skin="apple"] .sec .l{font-size:12px;letter-spacing:.08em;font-weight:600}
+body[data-skin="apple"] .sec .r{font-size:12px}
+body[data-skin="apple"] .daylist{background:var(--c-card);border-radius:20px;overflow:hidden}
+body[data-skin="apple"] .daycard{border:0;border-radius:0;background:transparent;padding:15px 16px;min-height:66px;position:relative}
+body[data-skin="apple"] .daycard+.daycard{margin-top:0}
+body[data-skin="apple"] .daycard+.daycard::before{content:"";position:absolute;left:54px;right:0;top:0;height:1px;background:var(--c-line)}
+body[data-skin="apple"] .daycard:active{background:#F8F6F2}
+body[data-skin="apple"] .dc-i{font-size:12px;letter-spacing:.04em;padding-top:0}
+body[data-skin="apple"] .dc-m .n{font-size:16px}
+body[data-skin="apple"] .dc-r b{font-size:14px}
+body[data-skin="apple"] .footnote{margin-top:16px;font-size:11px}
+
+/* 单日：时间轴刻度列与卡片 */
+body[data-skin="apple"] .trow{column-gap:14px}
+body[data-skin="apple"] .t-time{font-size:12px;padding-top:15px}
+body[data-skin="apple"] .pcard{padding:14px 16px}
+body[data-skin="apple"] .pcard .ph h3{font-size:16px}
+body[data-skin="apple"] .pcard .tag{font-size:12px}
+body[data-skin="apple"] .pmeta{font-size:12px;margin-top:5px}
+body[data-skin="apple"] .preason{font-size:13px;margin-top:9px}
+body[data-skin="apple"] .pact{height:44px;font-size:13px}
+body[data-skin="apple"] .dsum{padding:15px 0}
+
+/* 预算 */
+body[data-skin="apple"] .catlist{background:var(--c-card);border-radius:20px;overflow:hidden;box-shadow:0 1px 2px rgba(24,28,26,.045),0 10px 24px -18px rgba(24,28,26,.22)}
+body[data-skin="apple"] .catlist .cat{margin-top:0;border-radius:0;box-shadow:none;background:transparent;position:relative}
+body[data-skin="apple"] .catlist .cat+.cat::before{content:"";position:absolute;left:16px;right:0;top:0;height:1px;background:var(--c-line)}
+body[data-skin="apple"] .cat-h{min-height:62px;padding:15px 16px}
+body[data-skin="apple"] .cat-h .nm{font-size:16px;flex:0 0 56px}
+body[data-skin="apple"] .cat-b{padding:2px 16px 12px}
+body[data-skin="apple"] .tip{padding:16px}
+body[data-skin="apple"] .tip .v{font-size:16px}
+
+/* 事件时间线 */
+body[data-skin="apple"] .ev{padding:13px 0}
+body[data-skin="apple"] .ev-l .t{font-size:12px}
+body[data-skin="apple"] .ev-act{font-size:16px;letter-spacing:-.008em}
+body[data-skin="apple"] .ev-why{border:0;background:#F8F6F2;border-radius:14px;padding:12px 14px}
+body[data-skin="apple"] .ev-stat{padding:14px 2px 16px;border-bottom:0}
+body[data-skin="apple"] .ev-stat .c .v{font-size:20px}
+
+/* 按钮与标签 */
+body[data-skin="apple"] .btn{height:52px;border-radius:26px;font-size:16px;font-weight:500}
+body[data-skin="apple"] .btn-g{background:#EFEDE8;border:0;color:var(--c-ink)}
+body[data-skin="apple"] .chip{height:38px;border-radius:19px;border:0;background:#EFEDE8;font-size:14px;padding:0 16px}
+body[data-skin="apple"] .chip.on{background:var(--c-primary);color:#fff}
+
+/* 底部 tab：去掉顶线，换成毛玻璃 */
+body[data-skin="apple"] .tabbar{border-top:0;padding-top:8px;background:rgba(244,242,238,.92);-webkit-backdrop-filter:saturate(180%) blur(18px);backdrop-filter:saturate(180%) blur(18px)}
+body[data-skin="apple"] .tab span{font-size:10px;letter-spacing:.01em}
+body[data-skin="apple"] .tab svg{width:22px;height:22px}
+
+/* 浮层 */
+body[data-skin="apple"] .sheet{border-radius:26px 26px 0 0;padding:10px 20px calc(20px + var(--safe-b));box-shadow:0 -18px 50px rgba(20,24,22,.2)}
+body[data-skin="apple"] .sh-t{font-size:20px;letter-spacing:-.012em}
+body[data-skin="apple"] .sh-s{font-size:12px}
+body[data-skin="apple"] .sum3{border:0;background:#fff}
+body[data-skin="apple"] .d-new{border:0;box-shadow:0 1px 2px rgba(24,28,26,.05)}
+body[data-skin="apple"] .d-old{border:0;background:#EFEDE7;border-radius:14px}
+body[data-skin="apple"] .menu{border:0;border-radius:16px;box-shadow:0 20px 48px rgba(24,28,26,.2),0 2px 8px rgba(24,28,26,.06)}
+body[data-skin="apple"] .mi{border-radius:10px;min-height:42px;font-size:14px}
+body[data-skin="apple"] .toast{border-radius:22px;background:#1B1F1D}
+body[data-skin="apple"] .xcard{border:0;border-radius:16px;box-shadow:0 1px 2px rgba(24,28,26,.05),0 14px 30px -22px rgba(24,28,26,.3)}
+body[data-skin="apple"] .errbox{border:0;background:#FBEFEC;border-radius:16px;padding:18px}
+body[data-skin="apple"] .qr{border:0;box-shadow:0 1px 2px rgba(24,28,26,.06)}
+body[data-skin="apple"] .empty-t{font-size:20px}
+body[data-skin="apple"] .skel{margin-top:14px}
