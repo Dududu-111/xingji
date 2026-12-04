@@ -21,6 +21,38 @@
     el.classList.add('on');
     setTimeout(function () { el.classList.remove('on'); }, 2400);
   }
+  /* 离线队列：网络断了先记下这句需求，回到线上自动开跑 */
+  var QKEY = 'xingji.ai.queue';
+  function qread() {
+    try { return JSON.parse(localStorage.getItem(QKEY) || '[]'); } catch (e) { return []; }
+  }
+  function qwrite(list) {
+    try { localStorage.setItem(QKEY, JSON.stringify(list.slice(0, 5))); } catch (e) { /* 存不下就算了 */ }
+  }
+  function enqueue(brief, chips) {
+    var list = qread();
+    list.unshift({ brief: brief, chips: chips, at: Date.now() });
+    qwrite(list);
+    toast('断网了，先把这句话排上队；联网后自动开始');
+  }
+  function onOnline() {
+    var list = qread();
+    if (!list.length) return;
+    var first = list[0];
+    qwrite(list.slice(1));
+    if ($('#aiBrief')) {
+      $('#aiBrief').value = first.brief;
+      if (first.chips) {
+        if ($('#aiDays') && first.chips.days) $('#aiDays').value = first.chips.days;
+        if ($('#aiPeople') && first.chips.people) $('#aiPeople').value = first.chips.people;
+        if ($('#aiBudget') && first.chips.budget) $('#aiBudget').value = first.chips.budget;
+        if ($('#aiDate') && first.chips.date) $('#aiDate').value = first.chips.date;
+      }
+      toast('网络回来了，接着排上次那句');
+      run();
+    }
+  }
+
   var API = { up: false, why: '' };
   var RUN = { busy: false, plan: null, log: [], t0: 0 };
   var map = null;
@@ -117,6 +149,11 @@
       pace: $('#aiPace').value,
       date: $('#aiDate').value,
     };
+    if (!navigator.onLine) {
+      enqueue(brief, chips);
+      logLine('当前没有网络，已把这句需求排进队列', 'bad');
+      return;
+    }
     RUN.busy = true; RUN.t0 = Date.now(); RUN.plan = null;
     $('#aiGo').disabled = true; $('#aiGo').textContent = '规划中…';
     $('#aiLogBox').hidden = false;
@@ -165,7 +202,11 @@
       renderResult(result);
     } catch (e) {
       logLine('失败：' + e.message, 'bad');
-      toast(e.message);
+      if (/Failed to fetch|NetworkError|network|没有后端/.test(String(e.message))) {
+        enqueue(brief, chips);
+      } else {
+        toast(e.message);
+      }
     } finally {
       RUN.busy = false;
       $('#aiGo').disabled = false;
@@ -253,9 +294,29 @@
 
     drawMap(plan);
     $('#aiSave').addEventListener('click', function () {
-      var t = S.saveAiPlan(plan);
-      toast('已存进「我的行程」');
-      setTimeout(function () { location.hash = '#/trip/' + t.id; }, 400);
+      var host2 = document.querySelector('.aires__actions');
+      if (!host2 || host2.querySelector('.aiconfirm')) return;
+      var spotsOf = function (d) { return d.rows.filter(function (r) { return r.type === 'spot'; }).length; };
+      var dayLine = plan.days.map(function (d, i) { return 'D' + (i + 1) + ' ' + spotsOf(d) + ' 个点位'; }).join(' · ');
+      var spotCount = plan.days.reduce(function (n, d) { return n + spotsOf(d); }, 0);
+      var box = document.createElement('div');
+      box.className = 'aiconfirm';
+      box.innerHTML =
+        '<b>保存后会新建一份行程</b>' +
+        '<span>' + esc(plan.title) + ' · ' + plan.days.length + ' 天 · 人均 ¥' + plan.per +
+        (plan.budget ? ' · 预算 ¥' + plan.budget : '') + '</span>' +
+        '<span class="aiconfirm__d">' + esc(dayLine) + ' · 共 ' + spotCount + ' 个点位</span>' +
+        '<span class="aiconfirm__acts">' +
+        '<button class="btn btn--primary btn--sm" type="button" id="aiDoSave">确认保存</button>' +
+        '<button class="btn btn--ghost btn--sm" type="button" id="aiCancelSave">再改改</button>' +
+        '</span>';
+      host2.parentNode.insertBefore(box, host2.nextSibling);
+      document.getElementById('aiDoSave').addEventListener('click', function () {
+        var t = S.saveAiPlan(plan);
+        toast('已存进「我的行程」');
+        setTimeout(function () { location.hash = '#/trip/' + t.id; }, 300);
+      });
+      document.getElementById('aiCancelSave').addEventListener('click', function () { box.remove(); });
     });
     $('#aiAgain').addEventListener('click', function () {
       $('#aiResult').hidden = true;
@@ -313,7 +374,9 @@
   }
 
   /* ------------------------------------------------------------ 挂载 */
+  var ONLINE_BOUND = false;
   function mount() {
+    if (!ONLINE_BOUND) { window.addEventListener('online', onOnline); ONLINE_BOUND = true; }
     var host = document.getElementById('view');
     if (!host) return;
     host.innerHTML = shellHTML();

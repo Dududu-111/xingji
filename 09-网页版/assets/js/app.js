@@ -298,15 +298,30 @@
         '<em>' + (c.ok ? '通过' : '注意') + '</em></div>';
     }).join('');
 
+    var vis = (readOnly && SHARE) ? (SHARE.share || {}) : {};
+    var can = {
+      money: vis.money !== false,
+      people: vis.people !== false,
+      checks: vis.checks !== false,
+      notes: vis.notes !== false
+    };
+    var subText = readOnly
+      ? (plan.days[0] ? plan.days[0].date + ' ' + plan.days[0].week : '') +
+        (plan.days[1] ? ' 至 ' + plan.days[1].date + ' ' + plan.days[1].week : '') +
+        (can.people ? ' · ' + plan.people + ' 人' : '') + ' · ' + plan.picks.length + ' 个点位'
+      : plan.sub + ' · ' + plan.picks.length + ' 个点位';
+
     var days = plan.days.map(function (d, i) {
       var spots = d.rows.filter(function (r) { return r.type === 'spot'; }).length;
-      return '<a class="drow" href="#/day/' + d.id + '">' +
+      var tag = readOnly ? 'div' : 'a';
+      var hrefAttr = readOnly ? '' : ' href="#/day/' + d.id + '"';
+      return '<' + tag + ' class="drow' + (readOnly ? ' drow--ro' : '') + '"' + hrefAttr + '>' +
         '<span class="drow__d">D' + (i + 1) + '</span>' +
         '<span class="drow__b"><b>' + esc(d.name) + '</b><span>' + esc(d.date) + ' ' + esc(d.week) + ' · ' +
         (d.rows.length ? esc(d.rows[0].t) : '--:--') + ' 出发 · ' + spots + ' 个点位' + (d.stay ? ' · 岛上过夜' : '') + '</span></span>' +
-        '<span class="drow__m">' + money(d.cost + d.stay) + '<span>当天人均</span></span>' +
-        '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg>' +
-        '</a>';
+        (can.money ? '<span class="drow__m">' + money(d.cost + d.stay) + '<span>当天人均</span></span>' : '') +
+        (readOnly ? '' : '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg>') +
+        '</' + tag + '>';
     }).join('');
 
     var swap = (!readOnly && plan.days.length > 1) ? (function () {
@@ -365,13 +380,13 @@
     return '<div class="view">' +
       banner +
       '<div class="pagehead"><div class="pagehead__t"><h1 id="tripName">' + esc(tripTitle(plan)) + '</h1>' +
-      '<p>' + esc(plan.sub) + ' · ' + plan.picks.length + ' 个点位</p></div>' + acts + '</div>' +
+      '<p>' + esc(subText) + '</p></div>' + acts + '</div>' +
       '<div class="namerow" id="nameRow" hidden><input class="input" id="nameInput" maxlength="40" value="' + esc(t ? t.name : '') + '" placeholder="给这份行程起个名字">' +
       '<button class="btn btn--primary btn--sm" data-act="save-name">保存</button>' +
       '<button class="btn btn--ghost btn--sm" data-act="cancel-name">取消</button></div>' +
       controls +
 
-      '<div class="card triph">' +
+      (can.money ? '<div class="card triph">' +
       '<div class="triph__img"><img src="' + esc((plan.days[0].rows.filter(function (r) { return r.type === 'spot'; })[0] || {}).img || plan.cover) + '" alt=""></div>' +
       '<div class="triph__b">' +
       '<div class="row-between"><span class="mono-sm">人均花费</span><span class="mono-sm">预算 ' + money(plan.budget) + '</span></div>' +
@@ -379,18 +394,18 @@
       '<span class="money__r"><span>余 ' + money(Math.max(0, plan.remain)) + '</span><b>' + plan.people + ' 人合计 ' + money(plan.total) + '</b></span></div>' +
       '<div class="progress"><i class="' + (over ? 'over' : '') + '" style="width:' + pctUsed + '%"></i></div>' +
       '<div class="progress-meta"><span>已用 ' + pctUsed + '%</span><span>' + plan.picks.length + ' 个点位 · ' + plan.days.length + ' 天</span></div>' +
-      '</div></div>' +
+      '</div></div>' : '') +
 
-      '<div class="card card--pad" style="margin-top:14px">' +
+      (can.checks ? '<div class="card card--pad" style="margin-top:14px">' +
       '<div class="row-between" style="margin-bottom:4px"><b style="font-size:13px">' + plan.checks.filter(function (c) { return c.ok; }).length + ' 项校验通过 · ' + plan.checks.filter(function (c) { return !c.ok; }).length + ' 项要注意</b>' +
       '<span class="mono-sm">' + (plan.checks.every(function (c) { return c.ok; }) ? '可以直接出发' : '先看下面标红的') + '</span></div>' +
-      '<div class="checks">' + checks + '</div></div>' +
+      '<div class="checks">' + checks + '</div></div>' : '') +
 
       (swap ? '<div class="card card--pad" style="margin-top:14px">' + swap + '</div>' : '') +
       '<div class="row-between" style="margin:22px 0 6px"><h2 style="font-size:15px;font-weight:500">行程</h2>' +
-      '<span class="mono-sm">' + plan.days.length + ' 天 · ' + plan.picks.length + ' 个点位</span></div>' +
+      '<span class="mono-sm">' + plan.days.length + ' 天 · ' + plan.days.reduce(function (n, d) { return n + d.rows.filter(function (r) { return r.type === 'spot'; }).length; }, 0) + ' 个点位</span></div>' +
       '<div class="days">' + days + '</div>' +
-      '<p class="mono-sm" style="margin-top:14px">' + esc(bind.text) + '。改一个点位，只重算受影响的那天。</p>' +
+      (can.checks ? '<p class="mono-sm" style="margin-top:14px">' + esc(bind.text) + '。改一个点位，只重算受影响的那天。</p>' : '') +
       '<div class="printonly">' + printRows +
       '<p class="pfoot">人均 ' + money(plan.per) + ' · ' + plan.people + ' 人合计 ' + money(plan.total) +
       ' · ' + esc(bind.text) + '</p></div>' +
@@ -556,6 +571,7 @@
       '<div class="pagehead"><div class="pagehead__t"><h1>发给同伴</h1>' +
       '<p>四种给法：长图、纯文本、日历文件、只读链接。都在本地生成，不上传。</p></div>' +
       '<div class="pagehead__acts"><button class="btn btn--ghost btn--sm" data-act="print">打印这份</button></div></div>' +
+      (SHARE ? '' : shareVisCard()) +
       '<div class="tabs" role="tablist" aria-label="导出格式">' +
       '<button role="tab" aria-selected="true" data-tab="img">长图</button>' +
       '<button role="tab" aria-selected="false" data-tab="txt">纯文本</button>' +
@@ -567,6 +583,21 @@
       '</div></div>' +
       '<textarea id="expText" class="sr-only" aria-hidden="true">' + esc(text) + '</textarea>' +
       '<textarea id="shareText" class="sr-only" aria-hidden="true">' + esc(link) + '</textarea>';
+  }
+
+  /* 分享可见性：只影响只读链接 */
+  function shareVisCard() {
+    var t = tripNow();
+    if (!t) return '';
+    var vis = S.shareVis(t);
+    function one(key, label) {
+      return '<label class="switch"><input type="checkbox" data-vis="' + key + '"' +
+        (vis[key] ? ' checked' : '') + '><span>' + label + '</span></label>';
+    }
+    return '<div class="card card--pad viscard">' +
+      '<div class="viscard__h"><b>链接里给对方看什么</b><span class="mono-sm">只影响只读链接；长图、文本、日历始终是完整版</span></div>' +
+      '<div class="visrow">' + one('money', '花销') + one('people', '同行人数') +
+      one('checks', '出发前校验') + one('notes', '点位说明') + '</div></div>';
   }
 
   /* ---------------- 我的行程 ---------------- */
@@ -885,6 +916,18 @@ function render() {
   }
 
   /* ---------------- 事件 ---------------- */
+  /* 分享可见性开关 */
+  document.addEventListener('change', function (e) {
+    var cb = e.target.closest('[data-vis]');
+    if (!cb) return;
+    var key = cb.getAttribute('data-vis');
+    var names = { money: '花销', people: '同行人数', checks: '校验', notes: '说明' };
+    S.setShareVis(key, cb.checked);
+    var ta = document.getElementById('shareText');
+    if (ta) ta.value = S.shareUrl();
+    toast('分享里' + (cb.checked ? '显示' : '隐藏') + '「' + (names[key] || key) + '」');
+  });
+
   /* 分天拖拽：把点位拖到另一天 */
   var dragId = null;
   document.addEventListener('dragstart', function (e) {

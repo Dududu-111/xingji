@@ -1,5 +1,19 @@
 [hidden] { display: none !important; }
 
+/* 分享可见性开关 */
+.viscard { margin-bottom: 12px; }
+.viscard__h { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.viscard__h b { font-size: 13px; font-weight: 500; }
+.visrow { display: flex; flex-wrap: wrap; gap: 8px; }
+.switch {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px;
+  border: 1px solid var(--line); border-radius: var(--r-pill); font-size: 12.5px;
+  cursor: pointer; user-select: none;
+}
+.switch input { width: 15px; height: 15px; accent-color: var(--accent); margin: 0; }
+.switch:has(input:checked) { border-color: var(--accent); color: var(--accent-deep); background: var(--accent-fog); }
+.drow--ro { cursor: default; }
+
 /* 分天拖动：把点位拖到另一天，或点 ⇄ 直接换 */
 .dayswap__h { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
 .dayswap__h b { font-size: 13px; font-weight: 500; }

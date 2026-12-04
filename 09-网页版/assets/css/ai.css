@@ -124,3 +124,15 @@
   .airow__x { grid-column: 2; text-align: left; }
   .ai__mapbox { height: 240px; }
 }
+
+
+/* 保存前的确认卡 */
+.aiconfirm {
+  display: grid; gap: 4px; margin-top: 10px; padding: 12px 14px;
+  border: 1px solid var(--accent-on-deep); border-radius: var(--r-2);
+  background: var(--accent-fog); color: var(--ink);
+}
+.aiconfirm b { font-size: 13px; font-weight: 500; }
+.aiconfirm span { font-size: 12.5px; color: var(--muted); }
+.aiconfirm__d { color: var(--accent-deep) !important; }
+.aiconfirm__acts { display: flex; gap: 8px; margin-top: 6px; }

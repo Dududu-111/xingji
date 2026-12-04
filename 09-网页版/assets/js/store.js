@@ -346,11 +346,24 @@ XJ.STORE = (function () {
     return decodeURIComponent(escape(atob(s)));
   }
 
+  var SHARE_KEYS = ['money', 'people', 'checks', 'notes'];
+  function shareVis(t) {
+    var out = { money: true, people: true, checks: true, notes: true };
+    if (t && t.share) SHARE_KEYS.forEach(function (k) { if (t.share[k] === false) out[k] = false; });
+    return out;
+  }
+  function setShareVis(key, on) {
+    var t = current(); if (!t || SHARE_KEYS.indexOf(key) < 0) return;
+    t.share = shareVis(t);
+    t.share[key] = !!on;
+    t.updatedAt = Date.now(); persist();
+  }
+
   function shareData() {
     var t = current(); if (!t) return null;
     var custom = {};
     t.picks.forEach(function (id) { if (state.custom[id]) custom[id] = state.custom[id]; });
-    return { v: 1, name: t.name, date: t.date, people: t.people, budget: t.budget, picks: t.picks, custom: custom, overrides: t.overrides || {} };
+    return { v: 2, name: t.name, date: t.date, people: t.people, budget: t.budget, picks: t.picks, custom: custom, overrides: t.overrides || {}, share: shareVis(t) };
   }
 
   function shareUrl() {
@@ -368,6 +381,7 @@ XJ.STORE = (function () {
       if (!data || !data.picks || !data.picks.length) return null;
       data.custom = data.custom || {};
       data.overrides = data.overrides || {};
+      data.share = data.share || {};
       return data;
     } catch (e) { return null; }
   }
@@ -381,6 +395,7 @@ XJ.STORE = (function () {
       picks: (data.picks || []).filter(function (id) { return !!place(id); })
     });
     t.overrides = JSON.parse(JSON.stringify(data.overrides || {}));
+    t.share = data.share || {};
     state.trips.unshift(t);
     state.currentId = t.id;
     persist();
@@ -445,6 +460,7 @@ XJ.STORE = (function () {
 
   return {
     saveAiPlan: saveAiPlan,
+    shareVis: shareVis, setShareVis: setShareVis,
     state: state,
     load: load, persist: persist, storageOK: storageOK,
     trips: trips, findTrip: findTrip, current: current, open: open, create: create,
