@@ -23,6 +23,48 @@
 
   /* 分享进来的行程：只读预览，不碰本地数据 */
   var SHARE = S.readShare();
+
+  /* ------------------------------------------------------------ 编辑草稿
+     改时间/时长/门票/换天/移出都先记在草稿里，页面显示的是「应用后的样子」，
+     点「应用」才写进本地存储；「放弃」原样退回。 */
+  var DRAFT = null;   // { ov: {id:{dur,cost,start,day}}, rm: {id:true}, order: [ids] }
+  function draftOn() {
+    if (!DRAFT) return false;
+    return !!((DRAFT.ov && Object.keys(DRAFT.ov).length) || (DRAFT.rm && Object.keys(DRAFT.rm).length) || DRAFT.order);
+  }
+  function draftCount() {
+    if (!DRAFT) return 0;
+    return Object.keys(DRAFT.ov || {}).length + Object.keys(DRAFT.rm || {}).length;
+  }
+  function draftTally() {
+    if (!DRAFT) return { places: 0, items: 0 };
+    var places = 0, items = 0;
+    Object.keys(DRAFT.ov || {}).forEach(function (id) { places++; items += Object.keys(DRAFT.ov[id] || {}).length; });
+    Object.keys(DRAFT.rm || {}).forEach(function (id) { places++; items++; });
+    if (DRAFT.order) items += 1;
+    return { places: places, items: items };
+  }
+  function draftDrop() { DRAFT = null; }
+  function draftMerge(base, patch) {
+    var out = JSON.parse(JSON.stringify(base || {}));
+    Object.keys(patch).forEach(function (k) {
+      if (patch[k] === null || patch[k] === undefined || patch[k] === '') delete out[k];
+      else out[k] = patch[k];
+    });
+    return out;
+  }
+  function previewPlan() {
+    var t = S.current();
+    if (!t) return null;
+    var ov = JSON.parse(JSON.stringify(t.overrides || {}));
+    Object.keys((DRAFT && DRAFT.ov) || {}).forEach(function (id) {
+      ov[id] = draftMerge(ov[id], DRAFT.ov[id]);
+    });
+    var base = (DRAFT && DRAFT.order && DRAFT.order.length) ? DRAFT.order.slice() : t.picks.slice();
+    var picks = base.filter(function (id) { return !(DRAFT && DRAFT.rm && DRAFT.rm[id]) && t.picks.indexOf(id) >= 0; });
+    if (!picks.length) return null;
+    return E.schedule(picks, { people: t.people, budget: t.budget, date: t.date, overrides: ov, resolve: S.place });
+  }
   function planFor() {
     if (SHARE) {
       return E.schedule(SHARE.picks, {
@@ -31,7 +73,82 @@
         resolve: function (id) { return (SHARE.custom || {})[id] || D.PLACE[id]; }
       });
     }
+    if (draftOn()) { var pv = previewPlan(); if (pv) return pv; }
     return S.plan();
+  }
+  /* 每个改动的人话描述，用在预览条与清单里 */
+  function draftLabel(id) {
+    var p = S.place(id);
+    var name = (p && p.name) || id;
+    if (DRAFT && DRAFT.rm && DRAFT.rm[id]) return { name: name, what: '移出' };
+    var ov = (DRAFT && DRAFT.ov && DRAFT.ov[id]) || {};
+    var bits = [];
+    if (ov.start) bits.push('到 ' + ov.start);
+    if (ov.dur) bits.push('待 ' + E.dur(ov.dur));
+    if (ov.cost != null) bits.push(ov.cost ? money(ov.cost) : '免费');
+    if (ov.day != null) bits.push('换到 D' + (ov.day + 1));
+    return { name: name, what: bits.join(' · ') || '改动' };
+  }
+  function stageEdit(id, patch) {
+    if (!DRAFT) DRAFT = { ov: {}, rm: {} };
+    DRAFT.ov[id] = draftMerge(DRAFT.ov[id], patch);
+    if (DRAFT.rm) delete DRAFT.rm[id];
+    render();
+  }
+  function stageMove(id, dir) {
+    var t = S.current();
+    if (!t) return;
+    if (!DRAFT) DRAFT = { ov: {}, rm: {} };
+    if (!DRAFT.order) DRAFT.order = t.picks.slice();
+    var i = DRAFT.order.indexOf(id);
+    var j = i + (dir < 0 ? -1 : 1);
+    if (i < 0 || j < 0 || j >= DRAFT.order.length) return;
+    var tmp = DRAFT.order[i];
+    DRAFT.order[i] = DRAFT.order[j];
+    DRAFT.order[j] = tmp;
+    render();
+  }
+  function stageRemove(id) {
+    if (!DRAFT) DRAFT = { ov: {}, rm: {} };
+    DRAFT.rm[id] = true;
+    delete DRAFT.ov[id];
+    editingRow = '';
+    render();
+  }
+  function draftBar() {
+    if (!draftOn()) return '';
+    var t = S.current();
+    var saved = t ? E.schedule(t.picks, { people: t.people, budget: t.budget, date: t.date, overrides: t.overrides || {}, resolve: S.place }) : null;
+    var pv = previewPlan();
+    var dPer = saved && pv ? pv.per - saved.per : 0;
+    var tally = draftTally();
+    var bits = tally.places
+      ? tally.places + ' 个点位' + (tally.items > tally.places ? ' · ' + tally.items + ' 项调整' : ' 有改动')
+      : '只调整了顺序';
+    if (saved && pv) {
+      var ends = [];
+      saved.days.forEach(function (d, i) {
+        var nd = pv.days[i];
+        if (nd && nd.endMin !== d.endMin) ends.push('D' + (i + 1) + ' 收工 ' + E.fromMin(d.endMin) + ' → ' + E.fromMin(nd.endMin));
+      });
+      if (dPer !== 0) {
+        bits += ' · 人均 ' + money(saved.per) + ' → ' + money(pv.per) +
+          '（' + (dPer > 0 ? '+' : '−') + money(Math.abs(dPer)) + '）';
+      } else if (ends.length) {
+        bits += ' · ' + ends.join(' / ');
+      }
+      var savedBad = saved.checks.filter(function (c) { return !c.ok; }).length;
+      var pvBad = pv.checks.filter(function (c) { return !c.ok; }).length;
+      if (savedBad !== pvBad) bits += ' · 要注意 ' + savedBad + ' → ' + pvBad + ' 项';
+    }
+    var orderChip = DRAFT.order ? '<span class="dbar__i">点位顺序调整</span>' : '';
+    var list = Object.keys(DRAFT.rm || {}).map(function (id) { return '<span class="dbar__i">' + esc(draftLabel(id).name) + ' 移出</span>'; })
+      .concat(Object.keys(DRAFT.ov || {}).map(function (id) { var l = draftLabel(id); return '<span class="dbar__i">' + esc(l.name) + ' · ' + esc(l.what) + '</span>'; }))
+      .join('') + orderChip;
+    return '<div class="dbar" role="status"><div class="dbar__b"><b>预览中</b><span>' + esc(bits) + '</span>' +
+      '<div class="dbar__chips">' + list + '</div></div>' +
+      '<div class="dbar__acts"><button class="btn btn--primary btn--sm" data-act="draft-apply">应用</button>' +
+      '<button class="btn btn--ghost btn--sm" data-act="draft-drop">放弃</button></div></div>';
   }
   function tripNow() { return S.current(); }
   function tripTitle(plan) {
@@ -79,12 +196,6 @@
 
     var host = document.getElementById('sidePlan');
     var t = tripNow();
-    var aiTrip = t && t.ai;
-    if (aiTrip) {
-      host.innerHTML = '<span class="side__k">当前行程 · AI 规划</span>' +
-        '<div class="side__plan"><b>' + esc(aiTrip.title) + '</b><span>' + esc((aiTrip.days || []).length + ' 天 · ' + aiTrip.people + ' 人 · 人均 ¥' + aiTrip.per) + '</span></div>';
-      return;
-    }
     if (SHARE) {
       host.innerHTML = '<span class="side__k">分享预览</span>' +
         '<div class="side__plan"><b>' + esc(plan ? plan.title : '一份行程') + '</b><span>' +
@@ -380,14 +491,17 @@
     return '<div class="view">' +
       banner +
       '<div class="pagehead"><div class="pagehead__t"><h1 id="tripName">' + esc(tripTitle(plan)) + '</h1>' +
-      '<p>' + esc(subText) + '</p></div>' + acts + '</div>' +
+      '<p>' + esc(subText) + (t && t.ai ? ' · AI 规划，可继续改' : '') + '</p></div>' + acts + '</div>' +
       '<div class="namerow" id="nameRow" hidden><input class="input" id="nameInput" maxlength="40" value="' + esc(t ? t.name : '') + '" placeholder="给这份行程起个名字">' +
       '<button class="btn btn--primary btn--sm" data-act="save-name">保存</button>' +
       '<button class="btn btn--ghost btn--sm" data-act="cancel-name">取消</button></div>' +
       controls +
 
       (can.money ? '<div class="card triph">' +
-      '<div class="triph__img"><img src="' + esc((plan.days[0].rows.filter(function (r) { return r.type === 'spot'; })[0] || {}).img || plan.cover) + '" alt=""></div>' +
+      '<div class="triph__img">' + (function () {
+        var im = (plan.days[0].rows.filter(function (r) { return r.type === 'spot'; })[0] || {}).img || plan.cover || '';
+        return im ? '<img src="' + esc(im) + '" alt="">' : '<span class="triph__noimg">' + esc(plan.days[0].name) + '</span>';
+      })() + '</div>' +
       '<div class="triph__b">' +
       '<div class="row-between"><span class="mono-sm">人均花费</span><span class="mono-sm">预算 ' + money(plan.budget) + '</span></div>' +
       '<div class="money"><span class="money__per">' + money(plan.per) + '</span>' +
@@ -424,10 +538,7 @@
   function moveToDay(placeId, day) {
     var plan = S.plan();
     if (!plan || day < 0 || day === dayIndexOf(plan, placeId)) return;
-    snapshot();
-    S.setOverride(placeId, { day: day });
-    render();
-    toast('已移到 D' + (day + 1), true);
+    stageEdit(placeId, { day: day });
   }
 
   /* 正在编辑的是哪一段（单日页的调整面板） */
@@ -568,6 +679,8 @@
 
     return '<div class="view">' +
       '<div class="crumb"><a href="#/trip">' + esc(tripTitle(plan)) + '</a><span>/</span>导出</div>' +
+      (draftOn() ? '<div class="banner banner--warn"><span>有 ' + draftCount() + ' 处改动还没应用，导出的是已保存的版本。</span>' +
+        '<span class="banner__acts"><button class="btn btn--primary btn--sm" data-act="draft-apply">应用改动</button></span></div>' : '') +
       '<div class="pagehead"><div class="pagehead__t"><h1>发给同伴</h1>' +
       '<p>四种给法：长图、纯文本、日历文件、只读链接。都在本地生成，不上传。</p></div>' +
       '<div class="pagehead__acts"><button class="btn btn--ghost btn--sm" data-act="print">打印这份</button></div></div>' +
@@ -875,8 +988,13 @@
       '<p class="tip">这份行程由 AI 规划生成，点位来自公开数据与检索结果。要改时间、换点位，用「挑地点」重新排一份也行。</p>';
   }
 
-function render() {
+var lastRoute = '';
+  function render() {
     var r = params();
+    if (DRAFT && lastRoute && r.name !== 'trip' && r.name !== 'day' && r.name !== 'budget' && r.name !== 'export') {
+      draftDrop();
+    }
+    lastRoute = r.name;
     var plan = planFor();
     chrome(plan);
 
@@ -895,7 +1013,7 @@ function render() {
         if (wanted) S.open(wanted.id);
       }
       var cur = tripNow();
-      view.innerHTML = cur && cur.ai ? viewAiTrip(cur) : viewTrip(false);
+      view.innerHTML = viewTrip(false);
     }
     else if (r.name === 'day') view.innerHTML = viewDay(r.arg);
     else if (r.name === 'budget') view.innerHTML = viewBudget();
@@ -903,6 +1021,9 @@ function render() {
     else if (r.name === 'trips') view.innerHTML = viewTrips();
     else if (r.name === 'me') view.innerHTML = viewMe();
     else view.innerHTML = viewPlan();
+
+    var __bar = draftBar();
+    if (__bar) view.insertAdjacentHTML('beforeend', __bar);
 
     if (r.name === 'export' && plan) {
       if (document.fonts && document.fonts.ready) {
@@ -988,12 +1109,7 @@ function render() {
 
     var rm = e.target.closest('[data-remove]');
     if (rm) {
-      snapshot();
-      var rid = rm.getAttribute('data-remove');
-      S.remove(rid);
-      editingRow = '';
-      toast('已移出，时间已重排', true);
-      render();
+      stageRemove(rm.getAttribute('data-remove'));
       return;
     }
 
@@ -1021,6 +1137,25 @@ function render() {
     var what = act.getAttribute('data-act');
     var v = act.getAttribute('data-v');
 
+    if (what === 'draft-apply') {
+      if (!draftOn()) return;
+      var n = draftCount();
+      snapshot();
+      S.commitDraft(DRAFT);
+      if (DRAFT && DRAFT.order) S.setOrder(DRAFT.order);
+      draftDrop();
+      render();
+      toast('已应用 ' + n + ' 处改动', true);
+      return;
+    }
+    if (what === 'draft-drop') {
+      if (!draftOn()) return;
+      var dn = draftCount();
+      draftDrop();
+      render();
+      toast('已放弃 ' + dn + ' 处改动');
+      return;
+    }
     if (what === 'undo') {
       if (undoSnap) { applySnapshot(undoSnap); undoSnap = null; toast('已撤销'); render(); }
     } else if (what === 'clear') {
@@ -1031,6 +1166,7 @@ function render() {
       S.addMany(allPlaces().filter(function (p) { return p.area === v; }).map(function (p) { return p.id; }));
       toast('这一片都加进来了', true); render();
     } else if (what === 'share') {
+      if (draftOn()) { toast('先把预览中的改动「应用」或「放弃」，再分享'); return; }
       var url = S.shareUrl();
       if (!url) { toast('还没有点位可以分享'); return; }
       if (navigator.clipboard) {
@@ -1085,9 +1221,9 @@ function render() {
       editingRow = v || '';
       render();
     } else if (what === 'up') {
-      snapshot(); S.move(v, -1); toast('已上移', true); render();
+      stageMove(v, -1);
     } else if (what === 'down') {
-      snapshot(); S.move(v, 1); toast('已下移', true); render();
+      stageMove(v, 1);
     } else if (what === 'reset-row') {
       snapshot(); S.clearOverride(v); toast('已恢复默认', true); render();
     } else if (what === 'export-json') {
@@ -1195,11 +1331,11 @@ function render() {
       var pid = el.getAttribute('data-id');
       var key = el.getAttribute('data-set');
       var val = el.value;
-      snapshot();
-      if (key === 'dur' || key === 'cost') S.setOverride(pid, { dur: key === 'dur' ? Number(val) : null, cost: key === 'cost' ? Number(val) : null });
-      if (key === 'start') S.setOverride(pid, { start: val || null });
-      toast('已按你的调整重排', true);
-      render();
+      var patch = {};
+      if (key === 'dur') patch.dur = Number(val) || null;
+      if (key === 'cost') patch.cost = val === '' ? null : Number(val);
+      if (key === 'start') patch.start = val || null;
+      stageEdit(pid, patch);
     }
   });
 

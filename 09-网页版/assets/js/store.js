@@ -300,6 +300,43 @@ XJ.STORE = (function () {
   }
 
   /* ---------------- 单个点位的微调 ---------------- */
+  /* 一次提交整份草稿：改动 + 移出 */
+  /* 整份顺序写回（草稿应用时用） */
+  function setOrder(list) {
+    var t = current();
+    if (!t || !Array.isArray(list)) return;
+    var keep = list.filter(function (id) { return t.picks.indexOf(id) >= 0; });
+    t.picks = keep.concat(t.picks.filter(function (id) { return keep.indexOf(id) < 0; }));
+    t.updatedAt = Date.now();
+    persist();
+  }
+
+  function commitDraft(draft) {
+    var t = current();
+    if (!t || !draft) return 0;
+    t.overrides = t.overrides || {};
+    var n = 0;
+    Object.keys(draft.ov || {}).forEach(function (id) {
+      var cur = t.overrides[id] || {};
+      Object.keys(draft.ov[id]).forEach(function (k) {
+        var v = draft.ov[id][k];
+        if (v === null || v === undefined || v === '') delete cur[k];
+        else cur[k] = v;
+      });
+      if (Object.keys(cur).length) { t.overrides[id] = cur; n++; } else { delete t.overrides[id]; }
+    });
+    var rm = Object.keys(draft.rm || {});
+    if (rm.length) {
+      var before = t.picks.length;
+      t.picks = t.picks.filter(function (id) { return rm.indexOf(id) < 0; });
+      n += before - t.picks.length;
+      rm.forEach(function (id) { delete t.overrides[id]; });
+    }
+    t.updatedAt = Date.now();
+    persist();
+    return n;
+  }
+
   function override(id) {
     var t = current();
     return (t && t.overrides && t.overrides[id]) || {};
@@ -425,6 +462,8 @@ XJ.STORE = (function () {
   }
 
   /** 把 AI 规划结果整份存进行程列表（带 ai 快照，渲染时据此展示） */
+  /* AI 的结果不是只读快照：把每天的点位落成本地地点（含自定义），
+     再写进 picks 与 overrides.day，之后就能像手动排的行程一样改。 */
   function saveAiPlan(plan) {
     var t = create({
       name: plan.title,
@@ -433,7 +472,37 @@ XJ.STORE = (function () {
       budget: plan.budget || plan.per,
       picks: [],
     });
-    t.ai = plan;
+    t.overrides = t.overrides || {};
+    var picks = [];
+    (plan.days || []).forEach(function (d, di) {
+      (d.rows || []).filter(function (r) { return r.type === 'spot'; }).forEach(function (r) {
+        var id = r.id || uid('ai');
+        if (!D.PLACE[id] && !state.custom[id]) {
+          var dest = (plan.brief && plan.brief.destination) || '汕头';
+          state.custom[id] = {
+            id: id,
+            name: r.name,
+            area: r.area || dest,
+            city: r.city || dest,
+            tag: r.tag || 'AI 找的',
+            dur: r.dur || 60,
+            cost: r.cost || 0,
+            indoor: !!r.indoor,
+            food: !!r.food,
+            hours: r.hours || null,
+            img: r.img || '',
+            map: [Math.random(), Math.random()],
+            why: r.why || '',
+            evi: [r.evidenceTitle || '高德地图', 'AI 规划加入'],
+            note: r.note || ''
+          };
+        }
+        if (picks.indexOf(id) < 0) picks.push(id);
+        if (di > 0) t.overrides[id] = Object.assign({}, t.overrides[id] || {}, { day: di });
+      });
+    });
+    t.picks = picks;
+    t.ai = { title: plan.title, per: plan.per, summary: plan.summary, meta: plan.meta, checks: plan.checks };
     t.updatedAt = Date.now();
     persist();
     return t;
@@ -461,6 +530,7 @@ XJ.STORE = (function () {
   return {
     saveAiPlan: saveAiPlan,
     shareVis: shareVis, setShareVis: setShareVis,
+    commitDraft: commitDraft, setOrder: setOrder,
     state: state,
     load: load, persist: persist, storageOK: storageOK,
     trips: trips, findTrip: findTrip, current: current, open: open, create: create,

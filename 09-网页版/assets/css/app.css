@@ -574,3 +574,30 @@ body.app {
   .namerow { flex-wrap: wrap; }
   .tcard__acts { flex-wrap: wrap; }
 }
+
+/* 编辑预览条：改完先看效果，点应用才落盘 */
+.dbar {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: 18px; z-index: 70; width: min(920px, calc(100vw - 32px));
+  display: flex; align-items: flex-start; gap: 14px; flex-wrap: wrap;
+  padding: 12px 14px; border-radius: var(--r-2);
+  background: var(--ink); color: var(--on-deep);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, .28);
+}
+.dbar__b { flex: 1 1 320px; min-width: 0; }
+.dbar__b b { font-size: 12px; letter-spacing: .04em; color: var(--accent-on-deep); }
+.dbar__b > span { margin-left: 8px; font-size: 12.5px; color: var(--on-deep); }
+.dbar__chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.dbar__i {
+  font-size: 11.5px; padding: 2px 8px; border-radius: var(--r-pill);
+  border: 1px solid var(--on-deep-line); color: var(--on-deep-soft, var(--on-deep)); white-space: nowrap;
+}
+.dbar__acts { display: flex; gap: 8px; align-items: center; }
+.dbar .btn--primary { background: var(--fog-50); color: var(--ink); }
+.dbar .btn--ghost { border-color: var(--on-deep-line); color: var(--on-deep); }
+@media (max-width: 640px) { .dbar { bottom: 12px; padding: 10px 12px; } }
+
+.triph__noimg {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  background: var(--fog-200); color: var(--muted); font-size: 13px; letter-spacing: .04em;
+}
