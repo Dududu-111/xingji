@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-Hans" data-palette="white">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>工作台 · 行迹</title>
+<meta name="description" content="行迹工作台：挑地点、排时间、算钱、查末班车。可离线，数据存本地。">
+<meta name="theme-color" content="#F6F7F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101314" media="(prefers-color-scheme: dark)">
+<style>/* finesse · register=brand+product · A=neutral-white+signal-green · B=condensed-display/neutral-body · C=split-hero+time-board · D=CSS-keyframes+IO · E=timetable/tear-ticket · SOUL=7 SPECTACLE=6 DENSITY=6 */</style>
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="assets/css/fonts.css">
+<link rel="stylesheet" href="assets/css/tokens.css">
+<link rel="stylesheet" href="assets/css/app.css">
+  <link rel="stylesheet" href="assets/vendor/leaflet.css">
+  <link rel="stylesheet" href="assets/css/ai.css">
+</head>
+<body class="app">
+<a class="skip" href="#view">跳到主要内容</a>
+
+<div class="shell">
+  <aside class="side" aria-label="工作台导航">
+    <a class="side__brand" href="index.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <path d="M2.5 18h5.2L12 6.6h9.5"/><circle cx="3.4" cy="18" r="1.9" fill="currentColor" stroke="none"/><circle cx="20.6" cy="6.6" r="1.9" fill="currentColor" stroke="none"/>
+      </svg>
+      <b>行迹</b><span>工作台</span>
+    </a>
+
+    <nav class="side__nav" aria-label="主要">
+      <a class="side__link" href="#/ai" data-nav="ai">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10 2.6v2.2M10 15.2v2.2M2.6 10h2.2M15.2 10h2.2"/><path d="M5.2 5.2l1.5 1.5M13.3 13.3l1.5 1.5M14.8 5.2l-1.5 1.5M6.7 13.3l-1.5 1.5"/><circle cx="10" cy="10" r="3.1"/></svg>
+        AI 规划
+      </a>
+      <a class="side__link" href="#/plan" data-nav="plan">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10 17s5.5-4.6 5.5-9A5.5 5.5 0 0 0 4.5 8c0 4.4 5.5 9 5.5 9Z"/><circle cx="10" cy="8" r="1.9"/></svg>
+        挑地点<span id="sideCount" style="margin-left:auto;font-family:var(--font-mono);font-size:10px;color:var(--muted)"></span>
+      </a>
+      <a class="side__link" href="#/trip" data-nav="trip">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12" rx="1.5"/><path d="M3 8.5h14M7 3v3M13 3v3"/></svg>
+        看行程
+      </a>
+      <a class="side__link" href="#/trips" data-nav="trips">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 5.5h9M4 10h9M4 14.5h6"/><path d="M15.5 12.5l2 2-2 2"/></svg>
+        我的行程
+      </a>
+      <a class="side__link" href="#/me" data-nav="me">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10" cy="7" r="3"/><path d="M4 16.5c.8-3 3-4.5 6-4.5s5.2 1.5 6 4.5"/></svg>
+        我的
+      </a>
+    </nav>
+
+    <div class="side__sec" id="sidePlan" aria-live="polite"></div>
+
+    <div class="side__foot">
+      <div class="side__row"><span>同行</span>
+        <div class="stepper">
+          <button type="button" data-act="people" data-v="-1" aria-label="减一个人">−</button>
+          <span id="sidePeople">2</span>
+          <button type="button" data-act="people" data-v="1" aria-label="加一个人">+</button>
+        </div>
+      </div>
+      <div class="side__row"><span>人均预算</span><span class="side__money" id="sideBudget">¥400</span></div>
+      <p class="side__warn" id="sideStorage" hidden>这个浏览器存不住数据，先导出备份</p>
+      <a class="side__link" href="index.html" style="padding-left:0;min-height:44px">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 5l-5 5 5 5"/></svg>
+        回官网
+      </a>
+    </div>
+  </aside>
+
+  <div class="col">
+    <header class="topbar">
+      <a class="topbar__brand" href="index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 18h5.2L12 6.6h9.5"/><circle cx="3.4" cy="18" r="1.9" fill="currentColor" stroke="none"/><circle cx="20.6" cy="6.6" r="1.9" fill="currentColor" stroke="none"/></svg>
+        <b>行迹</b>
+      </a>
+      <nav class="topbar__nav" aria-label="主要">
+        <a href="#/ai" data-nav="ai">AI 规划</a>
+        <a href="#/plan" data-nav="plan">挑地点</a>
+        <a href="#/trip" data-nav="trip">行程</a>
+        <a href="#/trips" data-nav="trips">我的</a>
+      </nav>
+    </header>
+    <main class="main" id="view" tabindex="-1"></main>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/engine.js"></script>
+<script src="assets/js/store.js"></script>
+<script src="assets/vendor/leaflet.js"></script>
+  <script src="assets/js/ai.js"></script>
+  <script src="assets/js/app.js"></script>
+<script src="assets/js/pwa.js"></script>
+</body>
+</html>

@@ -1,0 +1,126 @@
+/* ==========================================================================
+   AI 规划页（product register 的延伸：表单与结果都是「工作台」型，不是营销页）
+   ========================================================================== */
+
+.ai { display: flex; flex-direction: column; gap: 14px; }
+
+.ai__ask { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; }
+.ai__label { font-size: 12.5px; font-weight: 500; color: var(--ink); }
+.ai__brief {
+  width: 100%; min-height: 84px; resize: vertical; line-height: 1.75;
+  font-family: var(--font-body); font-size: 14px;
+}
+.ai__brief::placeholder { color: var(--dim); }
+
+.aichips { display: flex; flex-wrap: wrap; gap: 8px; }
+.aichip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 8px 5px 10px; border: 1px solid var(--line); border-radius: var(--r-2);
+  background: var(--fog-50); font-size: 12px; color: var(--muted);
+}
+.aichip span { white-space: nowrap; }
+.aichip input, .aichip select {
+  border: 0; background: transparent; font-family: var(--font-mono); font-size: 12.5px;
+  color: var(--ink); width: 56px; padding: 2px 0;
+}
+.aichip select { width: 62px; font-family: var(--font-body); font-size: 12.5px; }
+.aichip input[type="date"] { width: 128px; }
+.aichip input:focus-visible, .aichip select:focus-visible { outline: none; }
+.aichip:focus-within { border-color: var(--ink); }
+
+.ai__act { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ai__hint { color: var(--muted); }
+.ai__hint--bad { color: var(--alert-deep); }
+
+/* 过程日志 */
+.ai__logbox { padding: 14px 16px 12px; }
+.ai__loghead { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+.ai__loghead b { font-size: 12.5px; font-weight: 500; }
+.ai__log {
+  list-style: none; margin: 0; padding: 0 4px 0 0; max-height: 208px; overflow: auto;
+  font-family: var(--font-mono); font-size: 11.5px; line-height: 1.9; color: var(--ink-soft);
+}
+.ai__line { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; }
+.ai__line--bad { color: var(--alert-deep); }
+.ai__t { color: var(--dim); font-variant-numeric: tabular-nums; }
+
+/* 结果 */
+.aires { padding: 18px 20px 16px; }
+.aires__head { display: flex; gap: 20px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.aires h2 {
+  font-family: var(--font-display); font-weight: 400; font-size: clamp(24px, 2.6vw, 32px);
+  letter-spacing: -.02em; margin: 6px 0 4px;
+}
+.aires__sum { font-size: 13px; color: var(--ink-soft); max-width: 54ch; line-height: 1.7; }
+.aires__money { text-align: right; }
+.aires__money b { font-family: var(--font-mono); font-size: 30px; letter-spacing: -.03em; }
+.aires__money span { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.aires__actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+
+.ai__split { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 980px) { .ai__split { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); } }
+
+.ai__map { padding: 0; overflow: hidden; }
+.ai__mapbox { height: 340px; background: var(--fog-100); }
+.ai__mapbox .leaflet-container { background: var(--fog-100); font-family: var(--font-body); }
+.ai__mapbox .leaflet-control-attribution { display: none; }
+.ai__mapnote { padding: 8px 12px; color: var(--dim); border-top: 1px solid var(--line-soft); }
+
+.aipin span {
+  display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--c, var(--ink)); color: #fff; font-family: var(--font-mono); font-size: 11px;
+  border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .28);
+}
+
+.ai__checks { padding: 14px 16px 10px; }
+.ai__checks h3 { font-size: 12.5px; font-weight: 500; margin-bottom: 8px; }
+.ai__meta { color: var(--dim); padding-top: 8px; border-top: 1px solid var(--line-soft); }
+
+.ai__days { display: flex; flex-direction: column; gap: 14px; }
+.aiday { border: 1px solid var(--line); background: var(--fog-50); border-radius: var(--r-2); padding: 14px 16px 10px; }
+.aiday h3 {
+  display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+  font-family: var(--font-display); font-weight: 400; font-size: 17px; letter-spacing: -.01em;
+  padding-bottom: 8px; border-bottom: 1px solid var(--line-soft);
+}
+.aiday h3 > span {
+  font-family: var(--font-mono); font-size: 11px; color: var(--dc, var(--ink));
+  border: 1px solid currentColor; border-radius: var(--r-pill); padding: 1px 6px;
+}
+.aiday h3 em { font-style: normal; font-size: 11.5px; color: var(--muted); margin-left: auto; }
+.aiday__theme { font-size: 12.5px; color: var(--ink-soft); margin: 8px 0 4px; }
+
+.airows { list-style: none; margin: 0; padding: 0; }
+.airow {
+  display: grid; grid-template-columns: 46px minmax(0, 1fr) 52px; gap: 10px;
+  padding: 8px 0; border-bottom: 1px solid var(--line-soft); align-items: start;
+}
+.airow:last-child { border-bottom: 0; }
+.airow__t { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); padding-top: 2px; }
+.airow__n { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.airow__n b { font-weight: 500; font-size: 13.5px; }
+.airow__n b.wet::after { content: "有雨"; margin-left: 6px; font-size: 10px; color: var(--alert-deep); border: 1px solid currentColor; border-radius: var(--r-pill); padding: 0 4px; }
+.airow__n em { font-style: normal; font-size: 11.5px; color: var(--muted); }
+.airow__x { font-family: var(--font-mono); font-size: 12px; text-align: right; color: var(--ink-soft); }
+.airow--transit .airow__n { color: var(--muted); font-size: 12px; }
+.airow--transit .airow__n em { color: var(--dim); }
+.airow__src { font-size: 11px; color: var(--accent); text-decoration: none; width: fit-content; }
+.airow__src:hover { text-decoration: underline; }
+.airow__src--none { color: var(--dim); }
+
+.ai__sources { padding: 14px 16px; }
+.ai__sources h3 { font-size: 12.5px; font-weight: 500; margin-bottom: 6px; }
+.ai__sources ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 12px; }
+.ai__sources a { color: var(--accent); text-decoration: none; word-break: break-all; }
+.ai__sources a:hover { text-decoration: underline; }
+
+.ai__foot { color: var(--dim); border: 0; background: transparent; padding: 0; font-size: 11.5px; }
+
+/* 窄屏 */
+@media (max-width: 640px) {
+  .aires__head { flex-direction: column; }
+  .aires__money { text-align: left; }
+  .airow { grid-template-columns: 42px minmax(0, 1fr); }
+  .airow__x { grid-column: 2; text-align: left; }
+  .ai__mapbox { height: 240px; }
+}

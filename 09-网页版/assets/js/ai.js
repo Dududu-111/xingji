@@ -1,0 +1,356 @@
+/**
+ * AI 规划页：一句话 → 服务端真检索/真车程/真天气 → 一份行程。
+ * 只在这个页面用到 Leaflet 与 /api/*；离线或 file:// 打开时给明确提示，不假装能算。
+ */
+(function () {
+  'use strict';
+  var E = window.XJ.ENGINE;
+  var S = window.XJ.STORE;
+  var $ = function (sel) { return document.querySelector(sel); };
+  var esc = function (s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
+  var DAY_COLORS = ['#14181A', '#137A4C', '#3E5C8A', '#A65B2A', '#6B4E9A'];
+  function toast(msg) {
+    if (window.XJ && window.XJ.toast) return window.XJ.toast(msg);
+    var el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('on');
+    setTimeout(function () { el.classList.remove('on'); }, 2400);
+  }
+  var API = { up: false, why: '' };
+  var RUN = { busy: false, plan: null, log: [], t0: 0 };
+  var map = null;
+
+  /* ------------------------------------------------------------ 可用性 */
+  async function probe() {
+    if (location.protocol === 'file:') {
+      API.up = false;
+      API.why = 'file:// 打开时没有后端。用 `node server/index.mjs` 起服务后访问 http://127.0.0.1:8787/app.html#/ai';
+      return API;
+    }
+    try {
+      var r = await fetch('api/health', { cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      var d = await r.json();
+      API.up = true;
+      API.providers = d.providers || {};
+      API.model = d.model || null;
+    } catch (e) {
+      API.up = false;
+      API.why = '连不上规划服务：' + e.message + '。在项目里运行 `node server/index.mjs`，然后从 http://127.0.0.1:8787 打开。';
+    }
+    return API;
+  }
+
+  /* ------------------------------------------------------------ 渲染壳 */
+  function chipsHTML(v) {
+    return '' +
+      '<div class="aichips">' +
+        '<label class="aichip"><span>几天</span>' +
+          '<input type="number" min="1" max="7" step="1" id="aiDays" value="' + v.days + '" placeholder="自动"></label>' +
+        '<label class="aichip"><span>几人</span>' +
+          '<input type="number" min="1" max="10" step="1" id="aiPeople" value="' + v.people + '" placeholder="2"></label>' +
+        '<label class="aichip"><span>人均预算</span>' +
+          '<input type="number" min="0" max="99999" step="50" id="aiBudget" value="' + v.budget + '" placeholder="不限"></label>' +
+        '<label class="aichip"><span>节奏</span>' +
+          '<select id="aiPace"><option value="">按文字判断</option><option>轻松</option><option>标准</option><option>紧凑</option></select></label>' +
+        '<label class="aichip aichip--date"><span>出发</span>' +
+          '<input type="date" id="aiDate" value="' + v.date + '"></label>' +
+      '</div>';
+  }
+
+  function shellHTML() {
+    var d = new Date();
+    var iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    return '' +
+    '<header class="pagehead">' +
+      '<div class="pagehead__t">' +
+        '<h1>AI 规划</h1>' +
+        '<p>一句话说清去哪、想干什么。服务端去查真实地点、真实车程和天气预报，再按你的偏好排成几天。</p>' +
+      '</div>' +
+    '</header>' +
+    '<div class="ai" id="ai">' +
+      '<section class="card ai__ask">' +
+        '<label class="ai__label" for="aiBrief">这次想怎么玩</label>' +
+        '<textarea class="input ai__brief" id="aiBrief" rows="3" placeholder="例：南澳两天，喜欢海边和拍照，两个女生，预算一人 400，节奏轻松"></textarea>' +
+        chipsHTML({ days: '', people: '', budget: '', date: iso }) +
+        '<div class="ai__act">' +
+          '<button class="btn btn--primary" id="aiGo" type="button">开始规划</button>' +
+          '<button class="btn btn--ghost" id="aiSample" type="button">填个例子</button>' +
+          '<span class="mono-sm ai__hint" id="aiHint"></span>' +
+        '</div>' +
+      '</section>' +
+      '<section class="card ai__logbox" id="aiLogBox" hidden>' +
+        '<div class="ai__loghead"><b>规划过程</b><span class="mono-sm" id="aiMs"></span></div>' +
+        '<ol class="ai__log" id="aiLog"></ol>' +
+      '</section>' +
+      '<section id="aiResult" hidden></section>' +
+      '<p class="tip ai__foot">规划用的是高德地图 / OSRM 车程、高德或中央气象台的预报，每个点位都附来源（高德地点页或检索到的攻略）。车程是估算，出发前以实时路况为准。</p>' +
+    '</div>';
+  }
+
+  /* ------------------------------------------------------------ 日志 */
+  function logLine(text, kind, serverT) {
+    var ol = $('#aiLog');
+    if (!ol) return;
+    var li = document.createElement('li');
+    li.className = 'ai__line' + (kind ? ' ai__line--' + kind : '');
+    var t = ((typeof serverT === 'number' ? serverT : Date.now() - RUN.t0) / 1000).toFixed(1);
+    li.innerHTML = '<span class="ai__t">' + t + 's</span><span>' + esc(text) + '</span>';
+    ol.appendChild(li);
+    ol.scrollTop = ol.scrollHeight;
+  }
+
+  /* ------------------------------------------------------------ 运行 */
+  async function run() {
+    if (RUN.busy) return;
+    var brief = ($('#aiBrief') && $('#aiBrief').value || '').trim();
+    if (!brief) { toast('先写一句这次想怎么玩'); $('#aiBrief').focus(); return; }
+    var chips = {
+      days: +($('#aiDays').value || 0) || 0,
+      people: +($('#aiPeople').value || 0) || 2,
+      budget: +($('#aiBudget').value || 0) || 0,
+      pace: $('#aiPace').value,
+      date: $('#aiDate').value,
+    };
+    RUN.busy = true; RUN.t0 = Date.now(); RUN.plan = null;
+    $('#aiGo').disabled = true; $('#aiGo').textContent = '规划中…';
+    $('#aiLogBox').hidden = false;
+    $('#aiLog').innerHTML = '';
+    $('#aiResult').hidden = true;
+    logLine('开始：' + brief);
+
+    try {
+      if (location.protocol === 'file:') {
+        var h = await probe();
+        logLine(h.why, 'bad');
+        throw new Error('没有后端');
+      }
+      var res = await fetch('api/plan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+        body: JSON.stringify({ brief: brief, chips: chips }),
+      });
+      if (!res.ok || !res.body) {
+        var j = await res.json().catch(function () { return {}; });
+        throw new Error(j.error || ('HTTP ' + res.status));
+      }
+      var reader = res.body.getReader();
+      var dec = new TextDecoder();
+      var buf = '';
+      var result = null;
+      while (true) {
+        var step = await reader.read();
+        if (step.done) break;
+        buf += dec.decode(step.value, { stream: true });
+        var parts = buf.split('\n\n');
+        buf = parts.pop();
+        for (var i = 0; i < parts.length; i++) {
+          var line = parts[i].split('\n').filter(function (l) { return l.indexOf('data:') === 0; })[0];
+          if (!line) continue;
+          var ev;
+          try { ev = JSON.parse(line.slice(5).trim()); } catch (e) { continue; }
+          if (ev.type === 'log') logLine(ev.text, null, ev.t);
+          else if (ev.type === 'done') result = ev.result || ev.data;
+          else if (ev.type === 'error') throw new Error(ev.message || ev.error || '规划失败');
+        }
+      }
+      if (!result) throw new Error('没有拿到结果');
+      RUN.plan = result;
+      logLine('完成：' + (result.days || []).length + ' 天，人均 ¥' + result.per);
+      renderResult(result);
+    } catch (e) {
+      logLine('失败：' + e.message, 'bad');
+      toast(e.message);
+    } finally {
+      RUN.busy = false;
+      $('#aiGo').disabled = false;
+      $('#aiGo').textContent = '再规划一版';
+      $('#aiMs').textContent = ((Date.now() - RUN.t0) / 1000).toFixed(1) + 's';
+    }
+  }
+
+  /* ------------------------------------------------------------ 结果 */
+  function renderResult(plan) {
+    var host = $('#aiResult');
+    host.hidden = false;
+    var checks = (plan.checks || []).map(function (c) {
+      return '<li class="check ' + (c.ok ? '' : 'bad') + '">' +
+        '<span class="check__dot"></span>' +
+        '<div><b>' + esc(c.label) + '</b><p>' + esc(c.detail) + '</p></div>' +
+        '<em>' + (c.ok ? '通过' : '注意') + '</em></li>';
+    }).join('');
+
+    var days = (plan.days || []).map(function (d, di) {
+      var color = DAY_COLORS[di % DAY_COLORS.length];
+      var rows = d.rows.map(function (r) {
+        if (r.type === 'transit') {
+          return '<li class="airow airow--transit">' +
+            '<span class="airow__t">' + esc(r.t) + '</span>' +
+            '<span class="airow__n">' + esc(r.label) + ' <em>路上 ' + r.min + ' 分' + (r.line && String(r.line).length ? ' · ' + esc(r.line) : '') + '</em></span>' +
+            '<span class="airow__x">¥' + r.cost + '</span></li>';
+        }
+        var ev = r.evidenceUrl
+          ? '<a class="airow__src" href="' + esc(r.evidenceUrl) + '" target="_blank" rel="noopener">来源 · ' + esc(r.evidenceTitle || '检索') + '</a>'
+          : '<span class="airow__src airow__src--none">' + (r.estimate ? '按均价估算' : (r.amap ? '高德地图' : '内置数据')) + '</span>';
+        return '<li class="airow">' +
+          '<span class="airow__t">' + esc(r.t) + '</span>' +
+          '<span class="airow__n"><b' + (r.wet ? ' class="wet"' : '') + '>' + esc(r.name) + '</b>' +
+            '<em>' + r.min + ' 分 · ' + (r.cost ? '¥' + r.cost : '免费') + ' · ' + (r.indoor ? '室内' : '室外') +
+            (r.food ? ' · 饭' : '') + '</em>' + ev + '</span>' +
+          '<span class="airow__x">' + (r.cost ? '¥' + r.cost : '—') + '</span></li>';
+      }).join('');
+      var w = d.weather;
+      return '<article class="aiday">' +
+        '<h3 style="--dc:' + color + '"><span>D' + (di + 1) + '</span>' + esc(d.name) +
+          '<em>' + esc(d.date) + ' ' + esc(d.week) + ' · ' + (w ? esc(w.text) + ' ' + w.low + '–' + w.high + '°' : '无天气数据') +
+          ' · 收工 ' + esc(d.end) + ' · 人均 ¥' + d.cost + '</em></h3>' +
+        (d.theme ? '<p class="aiday__theme">' + esc(d.theme) + '</p>' : '') +
+        '<ol class="airows">' + rows + '</ol>' +
+      '</article>';
+    }).join('');
+
+    var sources = (plan.sources || []).map(function (u) {
+      var host2 = u.replace(/^https?:\/\//, '').split('/')[0];
+      return '<li><a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(host2) + ' · ' + esc(u.slice(-38)) + '</a></li>';
+    }).join('');
+
+    var meta = plan.meta || {};
+    host.innerHTML = '' +
+      '<section class="card aires">' +
+        '<div class="aires__head">' +
+          '<div>' +
+            '<p class="mono-sm mono-sm--cap">' + esc((plan.brief && plan.brief.brief) || '') + '</p>' +
+            '<h2>' + esc(plan.title) + '</h2>' +
+            '<p class="aires__sum">' + esc(plan.summary || '') + '</p>' +
+          '</div>' +
+          '<div class="aires__money"><b>¥' + plan.per + '</b><span>每人 · ' + plan.people + ' 人合计 ¥' + plan.total +
+            (plan.budget ? ' · 预算 ¥' + plan.budget : '') + '</span></div>' +
+        '</div>' +
+        '<div class="aires__actions">' +
+          '<button class="btn btn--primary" type="button" id="aiSave">存进我的行程</button>' +
+          '<a class="btn btn--ghost" href="#/trips">我的行程</a>' +
+          '<button class="btn btn--ghost" type="button" id="aiAgain">换一版</button>' +
+        '</div>' +
+      '</section>' +
+      '<div class="ai__split">' +
+        '<section class="card ai__map"><div id="aiMap" class="ai__mapbox"></div>' +
+          '<p class="mono-sm ai__mapnote">地图 © 高德地图 · 车程 高德 / OSRM · 检索 Bing · 点开卡片看每个点位的来源</p></section>' +
+        '<section class="card ai__checks"><h3>出发前的检查</h3><ul class="checks">' + checks + '</ul>' +
+          '<p class="mono-sm ai__meta">' + [
+            meta.ms ? (meta.ms / 1000).toFixed(1) + 's' : '',
+            meta.candidates ? '候选 ' + meta.candidates : '',
+            meta.llm ? '语言模型 ' + meta.llm : '规则排程（未配模型）',
+            meta.amap ? '高德地图' : 'OSM / OSRM',
+          ].filter(Boolean).join(' · ') + '</p></section>' +
+      '</div>' +
+      '<section class="ai__days">' + days + '</section>' +
+      (sources ? '<section class="card ai__sources"><h3>这次用到的检索来源</h3><ul>' + sources + '</ul></section>' : '');
+
+    drawMap(plan);
+    $('#aiSave').addEventListener('click', function () {
+      var t = S.saveAiPlan(plan);
+      toast('已存进「我的行程」');
+      setTimeout(function () { location.hash = '#/trip/' + t.id; }, 400);
+    });
+    $('#aiAgain').addEventListener('click', function () {
+      $('#aiResult').hidden = true;
+      $('#aiBrief').focus();
+      $('#aiBrief').select();
+    });
+  }
+
+  /* ------------------------------------------------------------ 地图 */
+  function drawMap(plan) {
+    var box = document.getElementById('aiMap');
+    if (!box || !window.L) return;
+    var spots = [];
+    (plan.days || []).forEach(function (d, di) {
+      d.rows.forEach(function (r) {
+        if (r.type === 'spot') spots.push({ r: r, di: di });
+      });
+    });
+    if (!spots.length) return;
+    if (map) { map.remove(); map = null; }
+    map = L.map(box, { scrollWheelZoom: false, attributionControl: false }).setView([spots[0].r.lat, spots[0].r.lon], 11);
+    // 高德栅格瓦片：中文路名、国内覆盖好；连续 3 张加载失败就退回 OSM-FR
+    var osmTiles = L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {
+      subdomains: 'abc', maxZoom: 18,
+    });
+    var amapTiles = L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+      subdomains: ['1', '2', '3', '4'], maxZoom: 18,
+    });
+    var tileErrors = 0;
+    amapTiles.on('tileerror', function () {
+      if (++tileErrors === 3 && map.hasLayer(amapTiles)) { map.removeLayer(amapTiles); osmTiles.addTo(map); }
+    });
+    amapTiles.addTo(map);
+    var all = [];
+    var byDay = {};
+    spots.forEach(function (s) {
+      all.push([s.r.lat, s.r.lon]);
+      (byDay[s.di] = byDay[s.di] || []).push([s.r.lat, s.r.lon]);
+      var color = DAY_COLORS[s.di % DAY_COLORS.length];
+      L.marker([s.r.lat, s.r.lon], {
+        icon: L.divIcon({
+          className: 'aipin',
+          html: '<span style="--c:' + color + '">' + (s.r.food ? '饭' : s.di + 1) + '</span>',
+          iconSize: [26, 26], iconAnchor: [13, 13],
+        }),
+        title: s.r.name,
+      }).addTo(map).bindPopup('<b>' + esc(s.r.name) + '</b><br>' + esc(s.r.t) + ' · ' + s.r.min + ' 分钟');
+    });
+    Object.keys(byDay).forEach(function (k) {
+      var pts = byDay[k];
+      if (pts.length > 1) L.polyline(pts, { color: DAY_COLORS[+k % DAY_COLORS.length], weight: 3, opacity: .75, dashArray: '1 0' }).addTo(map);
+    });
+    map.fitBounds(all, { padding: [34, 34] });
+    setTimeout(function () { map && map.invalidateSize(); }, 160);
+  }
+
+  /* ------------------------------------------------------------ 挂载 */
+  function mount() {
+    var host = document.getElementById('view');
+    if (!host) return;
+    host.innerHTML = shellHTML();
+    probe().then(function (s) {
+      var hint = document.getElementById('aiHint');
+      if (!hint) return;
+      if (s.up) {
+        hint.textContent = '服务在线 · ' + (s.providers.search || '?') + ' 检索 · ' +
+          (s.providers.weather || '?') + ' 天气 · ' + (s.providers.amap ? '高德' : 'OSM/OSRM') + ' 路线' +
+          (s.model ? ' · ' + s.model : '');
+      } else {
+        hint.textContent = s.why;
+        hint.classList.add('ai__hint--bad');
+        var go = document.getElementById('aiGo');
+        if (go) { go.disabled = false; go.textContent = '尝试规划'; }
+      }
+    });
+    $('#aiGo').addEventListener('click', run);
+    $('#aiSample').addEventListener('click', function () {
+      var samples = [
+        '南澳两天，喜欢海边和拍照，两个女生，预算一人 400，节奏轻松',
+        '潮州一日，想看古迹和吃牛肉火锅，两个人，人均 200',
+        '汕头半天，带爸妈，不想走太多路，想看看老城和吃粿条',
+      ];
+      var b = $('#aiBrief');
+      b.value = samples[Math.floor(Math.random() * samples.length)];
+      b.focus();
+    });
+    $('#aiBrief').addEventListener('keydown', function (e) {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') run();
+    });
+    if (location.hash.indexOf('?q=') > 0) {
+      var q = decodeURIComponent(location.hash.split('?q=')[1]);
+      $('#aiBrief').value = q;
+    }
+  }
+
+  window.XJ = window.XJ || {};
+  window.XJ.AI = { mount: mount, run: run };
+})();

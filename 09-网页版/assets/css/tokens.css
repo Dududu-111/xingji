@@ -1,0 +1,273 @@
+/* finesse · register=brand+product · A=neutral-white+signal-green · B=condensed-display/neutral-body · C=split-hero+time-board · D=CSS-keyframes+IO · E=timetable/tear-ticket
+ * SOUL=7 SPECTACLE=6 DENSITY=6 · 站台时刻表 / 车票与线路图 的材质，不用纸卡、不用印章、不用手绘抖动
+ */
+
+/* 字体面在 assets/css/fonts.css（tools/subset_fonts.py 生成，data URI 内嵌），必须先于本文件加载。 */
+
+:root {
+  /* 中性色：向海绿偏一点，绝不纯白纯黑 */
+  --fog-50: #F6F7F1;      /* 卡片面 */
+  --fog-100: #EDF0E7;     /* 页面底 */
+  --fog-150: #E4E9DE;
+  --fog-200: #D8DFD1;
+  --fog-300: #C3CEBF;
+  --ink-950: #08120E;
+  --ink-900: #0C1512;     /* 深色区底 */
+  --ink-800: #12211A;
+  --ink-700: #1B2C24;
+  --ink: #111C17;         /* 正文 */
+  --ink-soft: #24332B;
+  --muted: #56665C;
+  --dim: #8A968C;
+  --dim-strong: #76857B;   /* 大字可用的浅灰（对 fog-100 约 3.4:1） */
+
+  /* 唯一的强调色：信号绿。只做线路、状态、焦点，不做满屏按钮 */
+  /* 片区标识色：只做数据编码，不当强调色用 */
+  --a-nanao: #2F7A6A;
+  --a-chaozhou: #A65B2A;
+  --a-shantou: #3E5C8A;
+
+  --accent: #137A4C;        /* 信号绿：线路、链接、焦点、日期编号 */
+  --accent-deep: #0B5132;   /* 小字用的深绿（对白底 > 7:1） */
+  --accent-fog: #E5F1EA;
+  --accent-on-deep: #58C896; /* 深色区上的同色，亮两档 */
+  --alert: #A33B24;         /* 需要处理的状态，比如预算超了、缺一顿正餐 */
+  --alert-deep: #7C2A17;
+  --alert-fog: #F8E9E3;
+
+  /* 语义色：通过 / 注意。不是第二个强调色，只在校验里出现 */
+  --ok: #2C6A4D;
+  --ok-fog: #E3EEE6;
+
+  /* 深色区上的反向 token */
+  --on-deep: #E9EDE3;
+  --on-deep-muted: #A3B0A5;
+  --on-deep-line: rgba(233, 237, 227, .16);
+  --on-deep-line-soft: rgba(233, 237, 227, .08);
+
+  /* 线：一律半透明，不用死灰 */
+  --line: rgba(17, 28, 23, .16);
+  --line-soft: rgba(17, 28, 23, .09);
+  --line-strong: rgba(17, 28, 23, .26);
+
+  /* 阴影：带绿调，不用纯黑 */
+  --shadow-1: 0 1px 0 rgba(17, 28, 23, .04), 0 12px 28px -18px rgba(12, 21, 18, .35);
+  --shadow-2: 0 2px 0 rgba(17, 28, 23, .03), 0 26px 60px -34px rgba(12, 21, 18, .55);
+
+  /* 字体：展示字（得意黑）+ 正文（系统黑）+ 等宽（数字/时间） */
+  --font-display: 'JX Display', 'Smiley Sans', 'Microsoft YaHei', sans-serif;
+  --font-body: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif;
+  --font-mono: 'JX Mono', 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
+
+  /* 栅格与节奏 */
+  --mx: clamp(20px, 5.4vw, 76px);
+  --maxw: 1240px;
+  --nav-h: 68px;
+  --gap: 20px;
+
+  /* 圆角：直线条系统。3px 给块，999px 只给圆形按钮与状态点 */
+  --r-1: 2px;
+  --r-2: 3px;
+  --r-pill: 999px;
+
+  --ease: cubic-bezier(.16, 1, .3, 1);
+  --ease-out: cubic-bezier(.22, .61, .36, 1);
+
+  --z-nav: 60;
+  --z-sticky: 40;
+  --z-toast: 80;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  overflow-x: clip;             /* 不用 hidden：hidden 会造滚动容器，粘性导航会失效 */
+}
+
+body {
+  background: var(--fog-100);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.72;
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+img { display: block; max-width: 100%; }
+
+a { color: inherit; text-decoration: none; }
+
+button, input, select {
+  font: inherit;
+  color: inherit;
+}
+
+button { background: none; border: 0; cursor: pointer; }
+
+h1, h2, h3, h4, p, ul, ol, figure { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+
+::selection { background: var(--accent); color: var(--fog-50); }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: var(--r-1);
+}
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+.skip {
+  position: fixed; left: 16px; top: -60px; z-index: 100;
+  background: var(--ink); color: var(--fog-50);
+  padding: 10px 16px; border-radius: var(--r-2);
+  font-size: 14px; transition: top .2s var(--ease);
+}
+.skip:focus { top: 12px; }
+
+/* 颗粒：稀疏白噪点贴图，浅色区几乎看不见，深色区给一点质感。不用 feTurbulence，
+ * 真机上 filter 噪声在低透明度下会沿贴图接缝出现横纹。 */
+.grain {
+  position: fixed; inset: 0; z-index: 1; pointer-events: none;
+  opacity: .3;
+  background-image: url("../img/noise.png");
+  background-size: 160px 160px;
+}
+
+/* 通用排版件 */
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.01em;
+}
+
+.display {
+  font-family: var(--font-display);
+  font-weight: 400;              /* 得意黑只有一个字重，靠字号和紧缩撑起来 */
+  letter-spacing: -.03em;
+  line-height: 1.04;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.rule { height: 1px; background: var(--line); border: 0; }
+.rule--soft { background: var(--line-soft); }
+
+/* 站牌：深区/浅区通用的小标签 */
+.plate {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1;
+  letter-spacing: .02em;
+  padding: 5px 7px 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-1);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.plate--ink { color: var(--ink); border-color: var(--line-strong); }
+.plate--accent { color: var(--accent-deep); border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: var(--accent-fog); }
+.plate--deep { color: var(--on-deep-muted); border-color: var(--on-deep-line); }
+
+/* 按钮：主按钮是墨色，绿只做焦点与线路 */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: var(--r-2);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  transition: transform .18s var(--ease), background-color .18s var(--ease), color .18s var(--ease), border-color .18s var(--ease);
+}
+.btn:active { transform: scale(.985); }
+.btn--primary { background: var(--ink); color: var(--fog-50); }
+.btn--primary:hover { background: var(--ink-700); }
+.btn--on-deep { background: var(--fog-50); color: var(--ink); }
+.btn--on-deep:hover { background: var(--fog-50); color: var(--accent-deep); }
+.btn--ghost { border-color: var(--line); color: var(--ink); }
+.btn--ghost:hover { border-color: var(--line-strong); background: var(--fog-50); }
+.btn--ghost-deep { border-color: var(--on-deep-line); color: var(--on-deep); }
+.btn--ghost-deep:hover { border-color: var(--on-deep); }
+.btn--sm { min-height: 36px; padding: 0 12px; font-size: 13.5px; border-radius: var(--r-1); }
+.btn--icon { width: 38px; min-height: 38px; padding: 0; border-radius: var(--r-pill); }
+
+.link-arrow {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 14.5px; color: var(--ink);
+  border-bottom: 1px solid var(--line-strong);
+  padding-bottom: 2px;
+  transition: gap .2s var(--ease), border-color .2s var(--ease), color .2s var(--ease);
+}
+.link-arrow:hover { gap: 12px; border-color: var(--accent); color: var(--accent-deep); }
+.link-arrow--deep { color: var(--on-deep); border-color: var(--on-deep-line); }
+.link-arrow--deep:hover { color: var(--accent); border-color: var(--accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+
+/* ── 白底版本 ─────────────────────────────────────────────
+ * 同一套结构、同一套字，只把中性色从「向海绿偏」改成真正的中性：
+ * 页面底近白、卡片纯白、线用中性半透明、深色区中性近黑。
+ * 上一版 #EDF0E7 那层偏绿的米色是 finesse「不纯白」规则的产物，
+ * 视觉上会被读成米黄——这里换成白，强调色同时从橙改成绿。
+ * 想回到米绿底：把 <html data-palette="white"> 去掉即可。
+ */
+[data-palette="white"] {
+  --fog-50: #FFFFFF;
+  --fog-100: #F6F7F7;
+  --fog-150: #EFF1F0;
+  --fog-200: #E4E7E6;
+  --fog-300: #CFD4D3;
+
+  --ink-950: #0B0D0E;
+  --ink-900: #101314;
+  --ink-800: #191D1F;
+  --ink-700: #242A2D;
+  --ink: #14181A;
+  --ink-soft: #2C3336;
+  --muted: #5A6367;
+  --dim: #8A9296;
+  --dim-strong: #707A7E;
+
+  --accent: #137A4C;
+  --accent-deep: #0B5132;
+  --accent-fog: #E5F1EA;
+  --accent-on-deep: #58C896;
+  --alert: #A33B24;
+  --alert-deep: #7C2A17;
+  --alert-fog: #F8E9E3;
+  --ok: #256B4B;
+  --ok-fog: #E4EFE9;
+
+  --on-deep: #ECEEEE;
+  --on-deep-muted: #A6ADAF;
+  --on-deep-line: rgba(236, 238, 238, .16);
+  --on-deep-line-soft: rgba(236, 238, 238, .08);
+
+  --line: rgba(20, 24, 26, .14);
+  --line-soft: rgba(20, 24, 26, .08);
+  --line-strong: rgba(20, 24, 26, .24);
+
+  --shadow-1: 0 1px 0 rgba(16, 20, 22, .04), 0 12px 28px -18px rgba(12, 16, 18, .28);
+  --shadow-2: 0 2px 0 rgba(16, 20, 22, .03), 0 26px 60px -34px rgba(12, 16, 18, .45);
+}

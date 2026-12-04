@@ -1,0 +1,601 @@
+/**
+ * 规划器：把「一句话 + 几个选项」变成一份带来源的行程。
+ *
+ * 每个环节都可以单独降级：
+ *  读懂需求：有大模型用大模型，没有就规则
+ *  找候选：  高德 POI（有 key）/ 内置真实地点库
+ *  补证据：  每个候选查一次网，取回「门票/开放时间/怎么去」的原话和链接
+ *  看天气：  7 天预报；雨天把室外点往后排
+ *  排路线：  先把景点串成一条可走的路径，再按天切段（同一天不来回跑）
+ *  算时间：  真实车程（OSRM / 高德），到点、开放时间、午饭窗口都在这里处理
+ *  写理由：  大模型写主题，或直接用检索到的原话
+ */
+import { SEEDS, CITIES, DEPART } from './data/seeds.mjs';
+import { search } from './providers/websearch.mjs';
+import { forecastFor } from './providers/weather.mjs';
+import { leg as routeLeg, haversine } from './providers/route.mjs';
+import * as amap from './providers/amap.mjs';
+import { chatJSON, chat, llmReady } from './providers/llm.mjs';
+import { CONFIG } from './config.mjs';
+
+const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+const PREF_WORDS = {
+  海边: ['海', '湾', '沙滩', '岛', '灯塔'],
+  古迹: ['古', '祠', '寺', '庙', '桥', '府', '老宅', '遗址', '骑楼'],
+  美食: ['吃', '餐', '小吃', '牛肉', '海鲜', '粥', '粿'],
+  拍照: ['景', '塔', '桥', '日落', '日出', '海滩', '广场'],
+  自然: ['山', '森林', '公园', '湖', '湾', '岛'],
+  室内: ['馆', '祠', '庙', '室内', '展'],
+  亲子: ['公园', '广场', '馆', '沙滩'],
+  人文: ['祠', '馆', '庙', '古', '府', '骑楼', '街'],
+};
+const PACE = { 轻松: 2, 标准: 3, 紧凑: 4 };
+const MEAL = 35; // 没排到明确餐馆时的午饭估算人均
+
+const pad = (n) => String(n).padStart(2, '0');
+const hhmm = (m) => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
+const money = (n) => '¥' + Math.round(n);
+const isoOf = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+function addDays(iso, n) {
+  const d = new Date(iso + 'T00:00:00');
+  d.setDate(d.getDate() + n);
+  return isoOf(d);
+}
+function dayMeta(iso) {
+  const d = new Date(iso + 'T00:00:00');
+  return { iso, ymd: d.getMonth() + 1 + '/' + d.getDate(), week: WEEK[d.getDay()] };
+}
+
+/* ---------------------------------------------------------------- 1. 读需求 */
+
+export async function parseBrief(brief, chips = {}) {
+  const text = String(brief || '').trim();
+  const out = {
+    destination: chips.destination || '',
+    days: Number(chips.days) || 0,
+    people: Number(chips.people) || 2,
+    budget: Number(chips.budget) || 0,
+    pace: chips.pace || '',
+    interests: Array.isArray(chips.interests) ? chips.interests.slice() : [],
+    transport: chips.transport || '公交+步行',
+    date: chips.date || '',
+    origin: chips.origin || '',
+    brief: text,
+    mustSee: [],
+    avoid: [],
+  };
+
+  if (!out.destination) {
+    const hit = Object.keys(CITIES).find((c) => text.includes(c));
+    if (hit) out.destination = hit;
+  }
+  if (!out.days) {
+    const m = text.match(/([一二两三四五六七1234567])\s*[天日](?![历程期])/);
+    if (m) out.days = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7 }[m[1]] || Number(m[1]);
+  }
+  if (!out.budget) {
+    const bm = text.match(/(?:预算|人均|一共|总共|最多)\s*(?:一人|一个人)?\s*[¥￥]?\s*(\d{2,5})/) ||
+               text.match(/[¥￥]\s*(\d{2,5})/);
+    if (bm) { out.budget = Number(bm[1]); out.ruleBudget = out.budget; }
+  }
+  if (!out.days && /半天|半日|一下午|一上午/.test(text)) out.days = 1;
+  if (!out.pace) out.pace = /轻松|慢慢|不累|放松|不想走|少走|带爸妈|带父母|老人|小孩|孩子/.test(text) ? '轻松' : /紧凑|赶|多点|特种兵/.test(text) ? '紧凑' : '标准';
+  for (const k of Object.keys(PREF_WORDS)) if (text.includes(k) && !out.interests.includes(k)) out.interests.push(k);
+  if (/自驾|开车/.test(text)) out.transport = '自驾';
+  else if (/打车|滴滴|出租/.test(text)) out.transport = '打车';
+  else if (/公交|大巴|地铁|班车/.test(text)) out.transport = '公交+步行';
+
+  if (llmReady()) {
+    try {
+      const r = await chatJSON([
+        {
+          role: 'system',
+          content:
+            '你是行程需求解析器。只输出 JSON：{"destination":string,"days":number,"people":number,"budget":number,' +
+            '"pace":"轻松|标准|紧凑","interests":string[],"transport":"公交+步行|打车|自驾","mustSee":string[],"avoid":string[]}。' +
+            'destination 只写地名（如「南澳」「潮州」）；budget 必须是【人均】预算（元），用户说「一共/总共」才给总额；' +
+            '不确定的给空字符串或 0，不要编造。',
+        },
+        { role: 'user', content: text || '（用户没写字，只选了选项）' },
+      ], { temperature: 0.1 });
+      if (r && r.data) {
+        const d = r.data;
+        if (d.destination) out.destination = String(d.destination).replace(/市$/, '').trim();
+        if (d.days) out.days = Number(d.days);
+        if (d.people) out.people = Number(d.people);
+        if (d.budget) {
+          const v = Number(d.budget);
+          // 模型常把「两人人均 800」算成总额 1600；文本里明确是人均时以规则解析为准
+          const per = /人均|一人|每人|一个人/.test(text);
+          const ruleVal = out.ruleBudget || 0;
+          out.budget = per && ruleVal && v > ruleVal * 1.5 ? ruleVal : v;
+        }
+        if (d.pace) out.pace = d.pace;
+        if (Array.isArray(d.interests) && d.interests.length) out.interests = [...new Set([...out.interests, ...d.interests])];
+        if (d.transport) out.transport = d.transport;
+        out.mustSee = Array.isArray(d.mustSee) ? d.mustSee.filter(Boolean).slice(0, 4) : [];
+        out.avoid = Array.isArray(d.avoid) ? d.avoid.filter(Boolean).slice(0, 4) : [];
+        out.parsedBy = r.model;
+      }
+    } catch (e) { /* 解析失败就让规则继续 */ }
+  }
+
+  out.days = Math.min(7, Math.max(1, out.days || 2));
+  out.people = Math.min(10, Math.max(1, out.people || 2));
+  out.date = out.date || isoOf(new Date());
+  return out;
+}
+
+/* ---------------------------------------------------------------- 2. 找候选 */
+
+async function recall(brief, log) {
+  const city = brief.destination;
+  const center = CITIES[city] || null;
+  const pool = new Map();
+  const push = (p) => {
+    if (!p || !p.name || !Number.isFinite(p.lon) || !Number.isFinite(p.lat)) return;
+    const key = p.name.replace(/\s+/g, '');
+    if (!pool.has(key)) pool.set(key, p);
+  };
+
+  // (a) 内置真实地点库（坐标来自 OpenStreetMap）
+  for (const p of SEEDS) if (p.city === city || p.area === city) push({ ...p });
+
+  // (b) 高德 POI（有 key 时把周边再扩一圈，任意城市都能规划）
+  if (CONFIG.amapKey && city) {
+    for (const kw of ['景点', '公园', '老街', '古迹']) {
+      try {
+        const list = await amap.poiSearch(kw, city, 10);
+        for (const p of list) {
+          if (center && haversine(center, p) > 45) continue;
+          push({ ...p, dur: 60, cost: 0, indoor: /馆|博物|祠|寺/.test(p.name + p.tag) });
+        }
+        log(`高德 POI「${kw}」+${list.length}`);
+      } catch (e) { log('高德 POI 失败：' + e.message); }
+    }
+    // 吃饭的地方单独找，标成 food，否则一天里没有正餐
+    for (const kw of ['美食', '海鲜']) {
+      try {
+        const list = await amap.poiSearch(kw, city, 8);
+        for (const p of list) {
+          if (center && haversine(center, p) > 30) continue;
+          if (pool.has(p.name.replace(/\s+/g, ''))) continue;
+          // 连锁快餐先不收，除非本地馆子实在不够（后面 nearestMeal 有兜底）
+          if (/肯德基|麦当劳|汉堡王|必胜客|星巴克|瑞幸|华莱士|便利店|小吃店\(/.test(p.name)) continue;
+          push({ ...p, dur: 60, cost: 60, food: true, indoor: true, tag: p.tag || '餐厅', why: '高德地图上的「' + kw + '」商户' });
+        }
+        log(`高德餐饮「${kw}」+${list.length}`);
+      } catch (e) { log('高德餐饮失败：' + e.message); }
+    }
+  }
+
+  let list = [...pool.values()];
+  if (center) list = list.filter((p) => haversine(center, p) <= 60);
+  // 目标是城市时，优先只留本市区的点（南澳在行政上属汕头，但半天跑不过去）
+  const own = list.filter((p) => p.area === city);
+  if (own.length >= 4) list = own;
+  if (list.length < 3 && !CONFIG.amapKey) {
+    const err = new Error(
+      `内置地点库里没有「${city}」。配一个高德 Key（server/.env.local 里的 XJ_AMAP_KEY）就能规划任意城市；` +
+      '现在能规划的是：南澳、潮州、汕头。'
+    );
+    err.code = 'UNKNOWN_DESTINATION';
+    throw err;
+  }
+  return list.slice(0, 40);
+}
+
+/* ---------------------------------------------------------------- 3. 补证据 */
+
+async function enrich(candidates, log) {
+  const picked = candidates.slice(0, 8);
+  let ok = 0;
+  await Promise.all(picked.map(async (p) => {
+    if (p.evidence) return;
+    try {
+      const area = p.area || p.city || '';
+      const res = await search(p.name + ' ' + area + ' 门票 开放时间 怎么去', 4);
+      const BAD = /zdic|hanyu|dict|baike|wikipedia|zhihu\.com\/question\/\d+$|百度百科/;
+      const key = p.name.replace(/[（(].*?[)）]/g, '').slice(0, 2);
+      const first = res.results.find((r) => {
+        if (BAD.test(r.url)) return false;
+        const hay = (r.title || '') + (r.snippet || '');
+        const area = p.area || p.city || '';
+        return hay.includes(key) && (hay.includes(area) || /门票|开放时间|公交|怎么去|游玩|小时|攻略/.test(hay)) &&
+          !/的定义|读音|拼音|汉典|词典|筆畫|笔画|区别|官职/.test(hay);
+      });
+      if (first) {
+        p.evidence = first.snippet;
+        p.evidenceUrl = first.url;
+        p.evidenceTitle = first.title;
+        ok++;
+      }
+    } catch (e) { /* 单点失败不影响整体 */ }
+  }));
+  log('给 ' + picked.length + ' 个候选补了检索摘要（成功 ' + ok + ' 条）');
+  return candidates;
+}
+
+/* ---------------------------------------------------------------- 4. 打分 */
+
+function scoreOf(p, brief, dayKinds) {
+  let s = 50;
+  const hay = p.name + ' ' + (p.tag || '') + ' ' + (p.why || '');
+  for (const it of brief.interests) if ((PREF_WORDS[it] || []).some((w) => hay.includes(w))) s += 10;
+  if (p.food) s += 4;
+  if (dayKinds.includes('rain') && p.indoor) s += 8;
+  if (dayKinds.includes('rain') && !p.indoor) s -= 5;
+  if (dayKinds.includes('sun') && /沙滩|海滩|湾/.test(hay)) s += 6;
+  if (p.evidence) s += 2;
+  if (p.amap) s += 2;
+  if (brief.mustSee && brief.mustSee.some((m) => p.name.includes(m))) s += 25;
+  if (brief.avoid && brief.avoid.some((m) => p.name.includes(m))) s -= 30;
+  s -= Math.min(10, (p.dur || 60) / 40);
+  return s;
+}
+
+/* ---------------------------------------------------------------- 5. 路线 */
+
+/** 从出发点串一条最省时间的路径（最近邻），返回带 fromKm 的序列 */
+function chain(origin, stops) {
+  const rest = stops.slice();
+  const seq = [];
+  let cur = origin;
+  while (rest.length) {
+    let best = 0, bestKm = Infinity;
+    rest.forEach((p, i) => {
+      const km = haversine(cur, p);
+      if (km < bestKm) { bestKm = km; best = i; }
+    });
+    const p = rest.splice(best, 1)[0];
+    seq.push({ ...p, fromKm: bestKm });
+    cur = p;
+  }
+  return seq;
+}
+
+/** 离某点最近的饭点（避免两天吃同一家） */
+function nearestMeal(from, meals, used) {
+  let best = null, bestKm = Infinity;
+  for (const m of meals) {
+    if (used.has(m.id)) continue;
+    const km = haversine(from, m);
+    if (km < bestKm && km <= 12) { bestKm = km; best = m; }
+  }
+  if (best) used.add(best.id);
+  return best;
+}
+
+async function travel(from, to, brief) {
+  let leg;
+  try { leg = CONFIG.amapKey ? await amap.driving(from, to) : await routeLeg(from, to); }
+  catch (e) { leg = await routeLeg(from, to); }
+  const factor = brief.transport === '自驾' ? 1 : 0.75;
+  const extra = brief.transport === '公交+步行' ? 8 : 0;
+  return { ...leg, min: Math.max(5, Math.round(leg.min * factor) + extra) };
+}
+
+/* ---------------------------------------------------------------- 6. 排一天 */
+
+async function scheduleDay({ meta, sights, meal, brief, origin }) {
+  const rainy = meta.weather && meta.weather.kind === 'rain';
+  let now = meta.weather && meta.weather.kind === 'sun' ? 8 * 60 + 30 : 9 * 60;
+  const rows = [];
+  let prev = origin;
+  let mealDone = false;
+  const pushTransit = async (to, back = false) => {
+    const leg = await travel(prev, back ? origin : to, brief);
+    rows.push({
+      t: hhmm(now), type: 'transit',
+      label: back ? prev.name + ' → ' + origin.name : prev.name + ' → ' + to.name,
+      min: leg.min, km: leg.km, line: (leg.line && String(leg.line).length <= 16) ? leg.line : '', mode: brief.transport,
+      cost: Math.round(leg.km * (brief.transport === '自驾' ? 0.8 : 0.3)),
+      back: !!back,
+    });
+    now += leg.min + 5;
+    if (!back) prev = to;
+  };
+
+  for (const p of sights) {
+    if (now >= 18 * 60) break;
+    p.dur = Math.max(30, p.dur || 60);
+    // 午饭窗口：11:00–13:30 之间，先把饭排了
+    if (!mealDone && meal && now >= 11 * 60 && now <= 13 * 60 + 30) {
+      await pushTransit(meal);
+      rows.push(spotRow(meal, now, rainy));
+      now += (meal.dur || 60) + 10;
+      mealDone = true;
+      prev = meal;
+    }
+    await pushTransit(p);
+    const open = p.hours ? p.hours[0] : 0;
+    const close = p.hours ? p.hours[1] : 22 * 60;
+    if (now < open) now = open;
+    const dur = Math.min(p.dur || 60, Math.max(30, close - now));
+    if (dur < 20) continue;
+    rows.push(spotRow(p, now, rainy));
+    now += dur + 10;
+    prev = p;
+  }
+
+  // 还没吃：收尾前补一顿
+  if (!mealDone && meal && now <= 15 * 60) {
+    if (now < 11 * 60) now = 11 * 60;
+    await pushTransit(meal);
+    rows.push(spotRow(meal, now, rainy));
+    now += (meal.dur || 60) + 10;
+    mealDone = true;
+    prev = meal;
+  }
+
+  if (!rows.some((r) => r.type === 'spot')) return null;
+
+  // 回程
+  const back = await travel(prev, origin, brief);
+  rows.push({
+    t: hhmm(now), type: 'transit', label: prev.name + ' → ' + origin.name,
+    min: back.min, km: back.km, line: (back.line && String(back.line).length <= 16) ? back.line : '', mode: brief.transport,
+    cost: Math.round(back.km * (brief.transport === '自驾' ? 0.8 : 0.3)), back: true,
+  });
+  now += back.min;
+
+  const spots = rows.filter((r) => r.type === 'spot');
+  const ticket = spots.reduce((s, r) => s + (r.cost || 0), 0);
+  const transit = rows.filter((r) => r.type === 'transit').reduce((s, r) => s + (r.cost || 0), 0);
+  return {
+    meta, rows, endMin: now, cost: ticket + transit, ticket, transit,
+    name: spots.filter((s) => !s.food).map((s) => s.name).slice(0, 2).join(' · ') || spots[0].name,
+    rainHits: rainy ? spots.filter((s) => !s.indoor).length : 0,
+  };
+}
+
+function spotRow(p, now, rainy) {
+  return {
+    t: hhmm(now), type: 'spot', name: p.name, min: p.dur || 60, cost: p.cost || 0,
+    lon: p.lon, lat: p.lat, why: p.why || '', tag: p.tag || '',
+    evidence: p.evidence || '',
+    // 高德 POI 自带权威页面；检索到更好的一手资料时优先用检索结果
+    evidenceUrl: p.evidenceUrl || (p.amap ? p.source || '' : ''),
+    evidenceTitle: p.evidenceTitle || (p.amap ? '高德地图 · ' + (p.tag || '地点') : ''),
+    amap: !!p.amap, source: p.source || '',
+    source: p.source || '', indoor: !!p.indoor, food: !!p.food, estimate: !!p.estimate,
+    wet: rainy && !p.indoor,
+  };
+}
+
+/* ---------------------------------------------------------------- 7. 理由 */
+
+function dayTheme(brief, d) {
+  const names = d.rows.filter((r) => r.type === 'spot' && !r.food).map((r) => r.name);
+  const rain = d.meta.weather && d.meta.weather.kind === 'rain' ? '（当天有雨，室内点优先）' : '';
+  return `${names.join(' → ')}${rain}`;
+}
+
+async function explain(brief, days, log) {
+  if (!llmReady()) {
+    days.forEach((d) => { d.theme = dayTheme(brief, d); });
+    const names = days.flatMap((d) => d.rows.filter((r) => r.type === 'spot' && !r.food).map((r) => r.name));
+    const top = [...new Set(names)].slice(0, 3).join('、');
+    const wx = days[0].meta.weather ? days[0].meta.weather.text : '没有天气数据';
+    return `${brief.destination} ${brief.days} 天 · 主打 ${top} · 排期内${wx}。点位按路程串，饭点单独留了时间。`;
+  }
+  try {
+    const r = await chat([
+      { role: 'system', content: '你是行程编辑，写中文，不客套，不堆形容词。只输出 JSON。' },
+      {
+        role: 'user',
+        content:
+          '为这份行程写 1) 一句话总结（≤26 字，说清这一趟的主题）；2) 每天一句主题（≤30 字，说清节奏和为什么这样排）。\n' +
+          '只输出 {"summary":"...","days":["..."]}。\n' +
+          JSON.stringify(days.map((d) => ({
+            日期: d.meta.ymd + ' ' + d.meta.week,
+            天气: d.meta.weather ? d.meta.weather.text : '无数据',
+            点位: d.rows.filter((x) => x.type === 'spot').map((x) => x.name),
+          }))),
+      },
+    ], { temperature: 0.6, maxTokens: 500 });
+    const txt = (r && r.text) || '';
+    const i = txt.indexOf('{'), j = txt.lastIndexOf('}');
+    if (i >= 0 && j > i) {
+      const data = JSON.parse(txt.slice(i, j + 1));
+      days.forEach((d, k) => { d.theme = (data.days && data.days[k]) || dayTheme(brief, d); });
+      return data.summary || '';
+    }
+  } catch (e) { log('模型写理由失败，改用检索原话：' + e.message); }
+  days.forEach((d) => { d.theme = dayTheme(brief, d); });
+  return null;
+}
+
+/* ---------------------------------------------------------------- 主流程 */
+
+export async function plan(briefText, chips, onLog = () => {}) {
+  const log = (m) => onLog(String(m));
+  const t0 = Date.now();
+  const brief = await parseBrief(briefText, chips);
+  log(`读懂需求：${brief.destination || '（没说去哪）'} · ${brief.days} 天 · ${brief.people} 人 · ${brief.pace}` +
+    (brief.interests.length ? ' · 偏好 ' + brief.interests.join('/') : '') +
+    (brief.mustSee && brief.mustSee.length ? ' · 必去 ' + brief.mustSee.join('、') : ''));
+
+  if (!brief.destination) {
+    const e = new Error('没说去哪。写个城市或片区，比如「南澳两天」「潮州古城一日」。');
+    e.code = 'NO_DESTINATION';
+    throw e;
+  }
+
+  const weather = await forecastFor(brief.destination).catch(() => ({ days: [], source: null }));
+  log(weather.days.length
+    ? `天气：${weather.source}，拿到 ${weather.days.length} 天预报`
+    : '天气：没有这个目的地的预报，排期按晴天处理');
+
+  const metas = Array.from({ length: brief.days }, (_, i) => {
+    const iso = addDays(brief.date, i);
+    const m = dayMeta(iso);
+    m.weather = weather.days.find((d) => d.date === iso) || null;
+    return m;
+  });
+  const rainDays = metas.filter((m) => m.weather && m.weather.kind === 'rain').length;
+  if (rainDays) log(`其中 ${rainDays} 天有雨，室外点位会往后排、室内点位往前排`);
+
+  let cands = await recall(brief, log);
+  cands = await enrich(cands, log);
+
+  const perDay = PACE[brief.pace] || 3;
+  const kinds = metas.map((m) => (m.weather ? m.weather.kind : 'sun'));
+  const scored = cands.map((p) => ({ ...p, _score: scoreOf(p, brief, kinds) }))
+    .sort((a, b) => b._score - a._score);
+
+  const home = ['汕头', '南澳', '潮州'].includes(brief.destination);
+  const origin = home
+    ? { name: brief.origin || DEPART.name, lon: DEPART.lon, lat: DEPART.lat }
+    : { name: brief.destination + '市区', lon: (CITIES[brief.destination] || DEPART).lon, lat: (CITIES[brief.destination] || DEPART).lat };
+
+  // 景点：按分数取够天数用的量，再串成一条路径 → 按天切段（同一天不走回头路）
+  const want = perDay * brief.days + (brief.days > 1 ? 1 : 0);
+  const sights = scored.filter((p) => !p.food).slice(0, want);
+  const meals = scored.filter((p) => p.food);
+  if (!sights.length) {
+    const e = new Error('这个目的地没有可排的景点数据。配高德 Key 可以扩大候选范围。');
+    e.code = 'NO_CANDIDATES';
+    throw e;
+  }
+  const route = chain(origin, sights);
+  log('选出 ' + sights.length + ' 个景点，按最近邻串成一条路径，再切成 ' + brief.days + ' 天');
+
+  const usedMeals = new Set();
+  const dayPlans = [];
+  const base = Math.floor(route.length / Math.max(1, brief.days));
+  const rem = route.length % Math.max(1, brief.days);
+  let cursor = 0;
+  for (let d = 0; d < brief.days; d++) {
+    const n = base + (d < rem ? 1 : 0);
+    const chunk = route.slice(cursor, cursor + n);
+    cursor += n;
+    if (!chunk.length) break;
+    const mid = chunk[Math.floor(chunk.length / 2)];
+    const meal = nearestMeal(mid, meals, usedMeals) || {
+      id: 'meal-' + d, name: '就近吃一顿', dur: 50, cost: MEAL, food: true, estimate: true,
+      lon: mid.lon, lat: mid.lat, why: '这一天附近没有明确餐馆，按人均 ' + money(MEAL) + ' 估算',
+      tag: '估算·午饭', source: '', indoor: true,
+    };
+    const dp = await scheduleDay({ meta: metas[d], sights: chunk, meal, brief, origin });
+    if (dp) {
+      dayPlans.push(dp);
+      log(`D${dayPlans.length} 排完：${dp.rows.filter((r) => r.type === 'spot').length} 个点位，${hhmm(dp.endMin)} 收工`);
+    }
+  }
+
+  if (!dayPlans.length) {
+    const e = new Error('候选地点都排不进一天，把节奏放宽一点试试。');
+    e.code = 'NO_SCHEDULE';
+    throw e;
+  }
+
+  // 预算收口：先降级估算饭，再砍掉最后一天最末的景点
+  let per = costPer(dayPlans);
+  const budget = brief.budget || 0;
+  const trimmed = [];
+  if (budget > 0 && per > budget) {
+    for (const dp of dayPlans) {
+      dp.rows.forEach((r) => {
+        if (r.type === 'spot' && r.estimate && r.cost > MEAL) { r.cost = MEAL; }
+      });
+    }
+    per = costPer(dayPlans);
+    while (per > budget && dayPlans.length) {
+      const last = dayPlans[dayPlans.length - 1];
+      const idx = last.rows.map((r) => r.type === 'spot' && !r.food).lastIndexOf(true);
+      if (idx < 0) break;
+      trimmed.push(last.rows[idx].name);
+      last.rows.splice(idx, 1);
+      // 去掉它前面那段交通
+      const t = last.rows.map((r, i) => (r.type === 'transit' && i < idx ? i : -1)).filter((i) => i >= 0).pop();
+      if (t != null) last.rows.splice(t, 1);
+      per = costPer(dayPlans);
+    }
+    if (trimmed.length) log('超预算，已砍掉：' + trimmed.join('、'));
+  }
+
+  const summary = await explain(brief, dayPlans, log);
+
+  const ticket = dayPlans.reduce((s, d) => s + d.ticket, 0);
+  const transit = dayPlans.reduce((s, d) => s + d.transit, 0);
+  const mealsCost = dayPlans.reduce((s, d) => s + d.rows.filter((r) => r.type === 'spot' && r.food).reduce((x, r) => x + r.cost, 0), 0);
+  per = Math.round(ticket + transit + mealsCost);
+
+  const checks = [
+    {
+      id: 'weather', label: '天气', ok: !dayPlans.some((d) => d.rainHits),
+      detail: dayPlans.some((d) => d.rainHits)
+        ? dayPlans.filter((d) => d.rainHits).map((d) => 'D' + (dayPlans.indexOf(d) + 1) + ' 有 ' + d.rainHits + ' 个室外点').join('、')
+        : (weather.days.length ? '排期内没有雨天撞上室外点位' : '没有天气预报数据'),
+    },
+    budget
+      ? {
+          id: 'budget', label: '预算', ok: per <= budget,
+          detail: `人均 ${money(per)}，预算 ${money(budget)}，` + (per <= budget ? '余 ' + money(budget - per) : '超 ' + money(per - budget)),
+        }
+      : {
+          id: 'budget', label: '预算', ok: true,
+          detail: `没设预算。这份人均 ${money(per)}，其中交通 ${money(transit)}、门票 ${money(ticket)}、吃饭 ${money(mealsCost)}。`,
+        },
+    {
+      id: 'meal', label: '正餐', ok: dayPlans.every((d) => d.rows.some((r) => r.type === 'spot' && r.food && !r.estimate)),
+      detail: dayPlans.every((d) => d.rows.some((r) => r.type === 'spot' && r.food && !r.estimate))
+        ? '每天都有具体的饭点' : '有几天只是「就近吃」的估算，出发前最好订一下',
+    },
+    {
+      id: 'clock', label: '收工时间', ok: dayPlans.every((d) => d.endMin <= 21 * 60 + 30),
+      detail: dayPlans.every((d) => d.endMin <= 21 * 60 + 30)
+        ? '每天 21:30 前回到出发地'
+        : dayPlans.map((d) => 'D' + (dayPlans.indexOf(d) + 1) + ' 到 ' + hhmm(d.endMin)).join('、'),
+    },
+    {
+      id: 'route', label: '路上时间', ok: dayPlans.every((d) => d.rows.filter((r) => r.type === 'transit').reduce((s, r) => s + r.min, 0) < 240),
+      detail: dayPlans.map((d) => 'D' + (dayPlans.indexOf(d) + 1) + ' 车上 ' + d.rows.filter((r) => r.type === 'transit').reduce((s, r) => s + r.min, 0) + ' 分钟').join(' · '),
+    },
+  ];
+
+  const sources = [...new Set(dayPlans.flatMap((d) => d.rows.filter((r) => r.type === 'spot' && r.evidenceUrl).map((r) => r.evidenceUrl)))].slice(0, 12);
+
+  return {
+    ok: true,
+    brief,
+    summary: summary || `${brief.destination} ${brief.days} 天，按 ${brief.pace} 节奏排的。`,
+    title: `${brief.days === 1 ? '一日' : brief.days + ' 日'} · ${brief.destination}`,
+    people: brief.people,
+    budget, per, total: per * brief.people,
+    days: dayPlans.map((d, i) => ({
+      id: 'd' + (i + 1),
+      name: d.name,
+      date: d.meta.ymd,
+      week: d.meta.week,
+      iso: d.meta.iso,
+      weather: d.meta.weather,
+      theme: d.theme,
+      end: hhmm(d.endMin),
+      cost: d.cost,
+      rows: d.rows,
+    })),
+    checks,
+    sources,
+    weather: { source: weather.source || null, days: metas.map((m) => m.weather).filter(Boolean) },
+    trimmed,
+    meta: {
+      ms: Date.now() - t0,
+      llm: llmReady() ? CONFIG.llm.model : null,
+      amap: !!CONFIG.amapKey,
+      candidates: cands.length,
+      pool: scored.slice(0, 12).map((p) => ({ name: p.name, area: p.area, score: Math.round(p._score), food: !!p.food })),
+      takenAt: new Date().toISOString(),
+    },
+  };
+}
+
+function costPer(dayPlans) {
+  const ticket = dayPlans.reduce((s, d) => {
+    const spots = d.rows.filter((r) => r.type === 'spot');
+    return s + spots.reduce((x, r) => x + (r.cost || 0), 0);
+  }, 0);
+  const transit = dayPlans.reduce((s, d) => s + d.rows.filter((r) => r.type === 'transit').reduce((x, r) => x + (r.cost || 0), 0), 0);
+  return Math.round(ticket + transit);
+}

@@ -1,0 +1,26 @@
+/* 说明类页面：隐私、条款、404。沿用 tokens，排版从简。 */
+.doc { max-width: 720px; margin-inline: auto; padding: calc(var(--nav-h) + 48px) var(--mx) 96px; }
+.doc__tag { margin-bottom: 18px; }
+.doc h1 {
+  font-family: var(--font-display); font-weight: 400;
+  font-size: clamp(30px, 4.4vw, 48px); line-height: 1.1; letter-spacing: -.03em;
+  margin-bottom: 14px;
+}
+.doc__lede { color: var(--muted); font-size: 15px; line-height: 1.85; max-width: 36em; }
+.doc h2 { font-size: 15px; font-weight: 500; margin: 34px 0 8px; }
+.doc p, .doc li { font-size: 14.5px; line-height: 1.9; color: var(--ink-soft); }
+.doc ul { border-top: 1px solid var(--line-soft); }
+.doc li { padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+.doc code, .doc .k {
+  font-family: var(--font-mono); font-size: 12.5px;
+  background: var(--fog-50); border: 1px solid var(--line);
+  padding: 1px 6px; border-radius: var(--r-1);
+}
+.doc__foot { margin-top: 44px; padding-top: 18px; border-top: 1px solid var(--line); display: flex; gap: 16px; flex-wrap: wrap; }
+.doc__foot a { font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.doc__foot a:hover { color: var(--ink); }
+.doc__big {
+  font-family: var(--font-display); font-size: clamp(56px, 12vw, 120px);
+  line-height: 1; letter-spacing: -.04em; color: var(--fog-200); margin-bottom: -8px;
+}
+.doc__cta { display: flex; gap: 10px; margin-top: 26px; flex-wrap: wrap; }

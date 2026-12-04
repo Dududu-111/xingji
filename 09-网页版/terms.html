@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<style>/* finesse · register=brand+product · A=neutral-white+signal-green · B=condensed-display/neutral-body · C=split-hero+time-board · D=CSS-keyframes+IO · E=timetable/tear-ticket · SOUL=7 SPECTACLE=6 DENSITY=6 */</style>
+<html lang="zh-Hans" data-palette="white">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>使用说明 · 行迹</title>
+<meta name="description" content="行迹是课程设计原型：怎么用、数字从哪来、哪些不做。">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/fonts.css">
+<link rel="stylesheet" href="assets/css/tokens.css">
+<link rel="stylesheet" href="assets/css/doc.css">
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<div class="doc">
+  <div class="doc__tag"><a class="plate" href="index.html">← 行迹</a></div>
+  <div class="doc__big">02</div>
+  <h1>使用说明</h1>
+  <p class="doc__lede">行迹是「数字媒体设计」课程的设计原型，不是商业服务。它想验证一件事：把排行程的主动权交回给人，工具只负责算清楚代价，会不会更好用。</p>
+
+  <h2>怎么用</h2>
+  <ul>
+    <li>进工作台，先挑一片：南澳、潮州、汕头；也可以自己加地点（名字、片区、时长、票价）。</li>
+    <li>把想去的点位点进来，攒到三个就能排一天。搜「南澳」这类词可以直接进那片。</li>
+    <li>行程页改日期、人数、预算，数字立刻重算；五项校验会标出要注意的那条。</li>
+    <li>点某一天进单日详情：每个点位可以改「我几点到」「待多久」「门票」，还能上移、下移、移出。改完在提示条里能撤销。</li>
+    <li>「我的行程」里可以同时有几份行程：打开、复制、删除、改名。</li>
+    <li>导出页：长图、纯文本、.ics 日历、只读分享链接；也可以直接打印成一页纸。</li>
+    <li>「我的」里可以导出/导入 JSON 备份，换设备不丢。</li>
+  </ul>
+
+  <h2>数字从哪来</h2>
+  <p>15 个点位的时长与票价、10 段交通的分钟数，来自项目组 2025 年 11 月的实地核算，按平峰算，不含等车与堵车浮动。它们够用来判断「一天塞不塞得下」，不能替代出发前的实时查询。</p>
+
+  <h2>故意没做的</h2>
+  <ul>
+    <li>不接地图与票务接口：没有实时路况、没有实时票价，页面上也不写「实时」。</li>
+    <li>不做账号与协同：多人同行靠分享链接（只读预览 + 一键复制成自己的一份），不靠云端同步。</li>
+    <li>不做推荐算法：候选是固定的 15 个点位，采纳与替换都由你点。</li>
+    <li>不做天气服务：没有接天气预报。原来那条「下午有雨」的示例文案已经删掉，页面上不会编造天气。</li>
+    <li>不做支付、不做门票下单、不做地图导航。</li>
+  </ul>
+
+  <h2>用到的第三方</h2>
+  <ul>
+    <li>展示字体：得意黑 Smiley Sans（SIL Open Font License）。</li>
+    <li>等宽字体：JetBrains Mono（SIL Open Font License）。</li>
+    <li>照片：项目组拍摄与收集，仅用于课程演示。</li>
+  </ul>
+
+  <div class="doc__foot">
+    <a href="index.html">官网</a>
+    <a href="app.html">工作台</a>
+    <a href="privacy.html">隐私与数据</a>
+  </div>
+</div>
+<script src="assets/js/pwa.js"></script>
+</body>
+</html>
