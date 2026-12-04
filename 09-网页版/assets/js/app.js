@@ -309,6 +309,23 @@
         '</a>';
     }).join('');
 
+    var swap = (!readOnly && plan.days.length > 1) ? (function () {
+      var cols = plan.days.map(function (d, i) {
+        var chips = d.rows.filter(function (r) { return r.type === 'spot'; }).map(function (r) {
+          return '<div class="dchip" draggable="true" data-place="' + esc(r.id) + '">' +
+            '<span class="dchip__n">' + esc(r.name) + '</span>' +
+            '<button class="dchip__sw" type="button" data-act="swap-day" data-v="' + esc(r.id) +
+            '" aria-label="把 ' + esc(r.name) + ' 换到另一天">⇄</button></div>';
+        }).join('');
+        return '<div class="dayswap__col" data-day="' + i + '">' +
+          '<div class="dayswap__t"><b>D' + (i + 1) + '</b><span>' + esc(d.date) + ' ' + esc(d.week) + '</span></div>' +
+          '<div class="dayswap__list">' + (chips || '<span class="dayswap__empty">把点位拖进来</span>') + '</div></div>';
+      }).join('');
+      return '<div class="dayswap"><div class="dayswap__h"><b>分天</b>' +
+        '<span>拖点位到另一天，或点 ⇄ 直接换；交通和人均会跟着重算</span></div>' +
+        '<div class="dayswap__cols">' + cols + '</div></div>';
+    })() : '';
+
     var banner = '';
     if (readOnly && SHARE) {
       banner = '<div class="banner"><b>这是别人分享给你的一份行程。</b>' +
@@ -369,6 +386,7 @@
       '<span class="mono-sm">' + (plan.checks.every(function (c) { return c.ok; }) ? '可以直接出发' : '先看下面标红的') + '</span></div>' +
       '<div class="checks">' + checks + '</div></div>' +
 
+      (swap ? '<div class="card card--pad" style="margin-top:14px">' + swap + '</div>' : '') +
       '<div class="row-between" style="margin:22px 0 6px"><h2 style="font-size:15px;font-weight:500">行程</h2>' +
       '<span class="mono-sm">' + plan.days.length + ' 天 · ' + plan.picks.length + ' 个点位</span></div>' +
       '<div class="days">' + days + '</div>' +
@@ -377,6 +395,24 @@
       '<p class="pfoot">人均 ' + money(plan.per) + ' · ' + plan.people + ' 人合计 ' + money(plan.total) +
       ' · ' + esc(bind.text) + '</p></div>' +
       '</div>';
+  }
+
+  /* 某点位当前落在第几天 */
+  function dayIndexOf(plan, placeId) {
+    for (var i = 0; i < plan.days.length; i++) {
+      var hit = plan.days[i].rows.some(function (r) { return r.type === 'spot' && r.id === placeId; });
+      if (hit) return i;
+    }
+    return -1;
+  }
+
+  function moveToDay(placeId, day) {
+    var plan = S.plan();
+    if (!plan || day < 0 || day === dayIndexOf(plan, placeId)) return;
+    snapshot();
+    S.setOverride(placeId, { day: day });
+    render();
+    toast('已移到 D' + (day + 1), true);
   }
 
   /* 正在编辑的是哪一段（单日页的调整面板） */
@@ -849,6 +885,45 @@ function render() {
   }
 
   /* ---------------- 事件 ---------------- */
+  /* 分天拖拽：把点位拖到另一天 */
+  var dragId = null;
+  document.addEventListener('dragstart', function (e) {
+    var chip = e.target.closest('.dchip');
+    if (!chip) return;
+    dragId = chip.getAttribute('data-place');
+    chip.classList.add('is-drag');
+    try {
+      e.dataTransfer.setData('text/plain', dragId);
+      e.dataTransfer.effectAllowed = 'move';
+    } catch (err) { /* 老浏览器忽略 */ }
+  });
+  document.addEventListener('dragend', function () {
+    dragId = null;
+    Array.prototype.forEach.call(document.querySelectorAll('.dchip.is-drag'), function (c) { c.classList.remove('is-drag'); });
+    Array.prototype.forEach.call(document.querySelectorAll('.dayswap__col.is-over'), function (c) { c.classList.remove('is-over'); });
+  });
+  document.addEventListener('dragover', function (e) {
+    var col = e.target.closest('.dayswap__col');
+    if (!col || !dragId) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    col.classList.add('is-over');
+  });
+  document.addEventListener('dragleave', function (e) {
+    var col = e.target.closest('.dayswap__col');
+    if (col) col.classList.remove('is-over');
+  });
+  document.addEventListener('drop', function (e) {
+    var col = e.target.closest('.dayswap__col');
+    if (!col || !dragId) return;
+    e.preventDefault();
+    col.classList.remove('is-over');
+    var day = Number(col.getAttribute('data-day'));
+    var moving = dragId;
+    dragId = null;
+    moveToDay(moving, day);
+  });
+
   document.addEventListener('click', function (e) {
     var add = e.target.closest('[data-add]');
     if (add) {
@@ -920,6 +995,12 @@ function render() {
       } else {
         go('#/export'); exportPanel('link'); toast('去下面复制链接');
       }
+    } else if (what === 'swap-day') {
+      var pl = S.plan();
+      if (!pl) return;
+      var at = dayIndexOf(pl, v);
+      if (at < 0) return;
+      moveToDay(v, (at + 1) % pl.days.length);
     } else if (what === 'print') {
       window.print();
     } else if (what === 'people') {

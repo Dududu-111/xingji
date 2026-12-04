@@ -77,14 +77,22 @@ XJ.ENGINE = (function () {
     var chosen = picks.map(function (id) { return resolve(id); }).filter(Boolean);
     if (!chosen.length) return null;
 
-    var buckets = [[], []];
-    chosen.forEach(function (p) { buckets[bucketOf(p)].push(p); });
-    var twoDay = buckets[0].length > 0 && buckets[1].length > 0;
+    // 分天：默认按片区（南澳→D1，其余→D2），但允许 overrides[id].day 显式指定
+    var buckets = {};
+    var maxDay = 0;
+    chosen.forEach(function (p) {
+      var ov = overrides[p.id] || {};
+      var di = (ov.day != null && isFinite(ov.day)) ? Math.max(0, Math.min(6, +ov.day)) : bucketOf(p);
+      (buckets[di] = buckets[di] || []).push(p);
+      if (di > maxDay) maxDay = di;
+    });
     var days = [];
     var carry = D.DEPART;
 
-    buckets.forEach(function (arr, di) {
-      if (!arr.length) return;
+    for (var di = 0; di <= maxDay; di++) {
+      var arr = buckets[di] || [];
+      if (!arr.length) continue;
+      (function (arr, di) {
       var now = START;
       var from = carry;
       var rows = [];
@@ -151,7 +159,7 @@ XJ.ENGINE = (function () {
       // 当天最后一个点位结束的时刻
       var lastSpot = rows.filter(function (r) { return r.type === 'spot'; }).pop();
       var endMin = lastSpot ? lastSpot.start + lastSpot.dur : START;
-      var stayHome = !(twoDay && di === 0);
+      var stayHome = di === maxDay;   // 只有最后一晚回家，中间每晚都算过夜
 
       if (stayHome) {
         var back = D.LEGS[nm(from) + '|校门口'];
@@ -185,7 +193,8 @@ XJ.ENGINE = (function () {
         cost: cost,
         areas: areas
       });
-    });
+      })(arr, di);
+    }
 
     var areaIds = [];
     days.forEach(function (d) {
@@ -200,7 +209,7 @@ XJ.ENGINE = (function () {
     var titleAreas = areaIds.map(function (a) { return AREA_TITLE[a]; });
     var plan = {
       id: 'plan',
-      title: (days.length === 1 ? '一日' : '两日') + ' · ' + titleAreas.join(' · '),
+      title: (days.length === 1 ? '一日' : days.length === 2 ? '两日' : days.length + '日') + ' · ' + titleAreas.join(' · '),
       sub: days[0].date + ' ' + days[0].week +
         (days[1] ? ' 至 ' + days[1].date + ' ' + days[1].week : '') + ' · ' + people + ' 人',
       people: people,

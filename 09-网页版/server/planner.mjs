@@ -254,6 +254,41 @@ function chain(origin, stops) {
   return seq;
 }
 
+/**
+ * 2-opt：在最近邻的基础上，反复尝试「反转一段」，总路程变短就接受。
+ * 锁定点（用户钉住的、或文本里明确要求必去的）不参与跨越，保持相对位置。
+ */
+function twoOpt(origin, seq, isPinned) {
+  const pts = [origin, ...seq];
+  const n = pts.length;
+  if (n < 4) return seq;
+  const d = (a, b) => haversine(pts[a], pts[b]);
+  const locked = pts.map((p, i) => i > 0 && isPinned(p));
+  const total = () => { let t = 0; for (let i = 1; i < n; i++) t += d(i - 1, i); return t; };
+  let best = total();
+  let improved = true;
+  let guard = 0;
+  while (improved && guard++ < 80) {
+    improved = false;
+    for (let i = 1; i < n - 1; i++) {
+      for (let j = i + 1; j < n; j++) {
+        let cross = false;
+        for (let k = i; k <= j; k++) if (locked[k]) { cross = true; break; }
+        if (cross) continue;
+        const tail = j + 1 < n ? d(i, j + 1) : 0;
+        const delta = d(i - 1, j) + tail - d(i - 1, i) - (j + 1 < n ? d(j, j + 1) : 0);
+        if (delta < -1e-6) {
+          const mid = pts.slice(i, j + 1).reverse();
+          pts.splice(i, mid.length, ...mid);
+          best += delta;
+          improved = true;
+        }
+      }
+    }
+  }
+  return pts.slice(1);
+}
+
 /** 离某点最近的饭点（避免两天吃同一家） */
 function nearestMeal(from, meals, used) {
   let best = null, bestKm = Infinity;
@@ -458,8 +493,19 @@ export async function plan(briefText, chips, onLog = () => {}) {
     e.code = 'NO_CANDIDATES';
     throw e;
   }
-  const route = chain(origin, sights);
-  log('选出 ' + sights.length + ' 个景点，按最近邻串成一条路径，再切成 ' + brief.days + ' 天');
+  const greedy = chain(origin, sights);
+  const pinnedNames = [...(brief.mustSee || []), ...(brief.locked || [])];
+  const isPinned = (p) => pinnedNames.some((m) => m && p.name && p.name.includes(m));
+  const route = twoOpt(origin, greedy, isPinned).map((p, i, arr) => ({
+    ...p,
+    fromKm: haversine(i === 0 ? origin : arr[i - 1], p),
+  }));
+  const kmOf = (list) => list.reduce((t, p) => t + (p.fromKm || 0), 0);
+  const saved = Math.round((kmOf(greedy) - kmOf(route)) * 10) / 10;
+  log('选出 ' + sights.length + ' 个景点，最近邻 + 2-opt 串成一条路径' +
+    (saved > 0.2 ? '（少绕 ' + saved + ' 公里）' : '') +
+    (pinnedNames.length ? '，' + pinnedNames.length + ' 个锁定点保持不动' : '') +
+    '，再切成 ' + brief.days + ' 天');
 
   const usedMeals = new Set();
   const dayPlans = [];

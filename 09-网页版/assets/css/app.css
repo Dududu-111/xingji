@@ -1,5 +1,40 @@
 [hidden] { display: none !important; }
 
+/* 分天拖动：把点位拖到另一天，或点 ⇄ 直接换 */
+.dayswap__h { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.dayswap__h b { font-size: 13px; font-weight: 500; }
+.dayswap__h span { font-size: 11.5px; color: var(--muted); }
+.dayswap__cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.dayswap__col {
+  border: 1px dashed var(--line-strong); border-radius: var(--r-2); padding: 8px;
+  min-height: 72px; transition: border-color .15s, background .15s;
+}
+.dayswap__col.is-over { border-color: var(--accent); background: var(--accent-fog); }
+.dayswap__t { display: flex; align-items: baseline; gap: 6px; margin-bottom: 6px; }
+.dayswap__t b { font-family: var(--font-mono); font-size: 11px; color: var(--accent-deep); letter-spacing: .04em; }
+.dayswap__t span { font-size: 11px; color: var(--muted); }
+.dayswap__list { display: flex; flex-direction: column; gap: 5px; }
+.dayswap__empty { font-size: 11.5px; color: var(--dim); padding: 6px 2px; }
+.dchip {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 8px; background: var(--fog-50); border: 1px solid var(--line);
+  border-radius: var(--r-1); font-size: 12.5px; cursor: grab;
+}
+.dchip:hover { border-color: var(--line-strong); }
+.dchip.is-drag { opacity: .45; }
+.dchip__n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dchip__sw {
+  flex: 0 0 auto; width: 24px; height: 24px; display: grid; place-items: center;
+  border: 1px solid var(--line); border-radius: var(--r-1); background: transparent;
+  font-size: 12px; color: var(--muted); cursor: pointer;
+}
+.dchip__sw:hover { color: var(--accent-deep); border-color: var(--accent); }
+@media (pointer: coarse) {
+  .dchip { min-height: 44px; }
+  .dchip__sw { width: 34px; height: 34px; }
+}
+
+
 /* 工作台 · product register
  * 固定字号、浅色底、发丝线、按需的 150ms 反馈；不出现 hero、不出现颗粒、不出现超大标题
  */
