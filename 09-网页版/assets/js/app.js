@@ -705,7 +705,8 @@
     var vis = S.shareVis(t);
     function one(key, label) {
       return '<label class="switch"><input type="checkbox" data-vis="' + key + '"' +
-        (vis[key] ? ' checked' : '') + '><span>' + label + '</span></label>';
+        (vis[key] ? ' checked' : '') +
+        '><span class="switch__track"><i></i></span><span class="switch__t">' + label + '</span></label>';
     }
     return '<div class="card card--pad viscard">' +
       '<div class="viscard__h"><b>链接里给对方看什么</b><span class="mono-sm">只影响只读链接；长图、文本、日历始终是完整版</span></div>' +

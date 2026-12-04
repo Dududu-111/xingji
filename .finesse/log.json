@@ -1,0 +1,26 @@
+[
+  {
+    "date": "2026-12-04",
+    "version": 7,
+    "register": "brand+product",
+    "route": "v7 苹果式克制：系统字体 / 玻璃导航 / 胶囊按钮 / iOS 开关",
+    "axes": {
+      "soul": 7,
+      "spectacle": 6,
+      "density": 6
+    },
+    "banned": [
+      "纯白纯黑",
+      "假截图",
+      "AI 紫光",
+      "侧边色条"
+    ],
+    "files": [
+      "index.html",
+      "app.html",
+      "assets/css/tokens.css",
+      "assets/css/site.css",
+      "assets/css/app.css"
+    ]
+  }
+]
