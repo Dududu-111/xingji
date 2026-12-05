@@ -136,3 +136,14 @@
 .aiconfirm span { font-size: 12.5px; color: var(--muted); }
 .aiconfirm__d { color: var(--accent-deep) !important; }
 .aiconfirm__acts { display: flex; gap: 8px; margin-top: 6px; }
+
+
+/* 示例提示：点一下填进输入框 */
+.ai__samples { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 2px; }
+.ai__sample {
+  font: inherit; font-size: 12px; line-height: 1; padding: 8px 11px;
+  color: var(--muted); background: rgba(0,0,0,.04); border: 0;
+  border-radius: 999px; cursor: pointer; transition: background .15s, color .15s;
+}
+.ai__sample:hover { background: rgba(0,0,0,.07); color: var(--ink); }
+.aichip select { min-width: 92px; }

@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>行迹 · 汕大版 | 你挑地方，它排时间</title>
+<title>行迹 · 一句话排出行程</title>
 <meta name="description" content="行迹是给「负责排行程的那个人」的行程决策工作台：自己挑地点，它按片区归天、插交通、算人均、查末班车，改一次只动一天。汕头大学周边 15 个地点，可离线使用。">
 <meta name="theme-color" content="#0C1512">
 <meta property="og:type" content="website">
@@ -32,12 +32,12 @@
       <span class="brand__meta">汕大版<br>SHANTOU</span>
     </a>
     <nav class="nav__links" aria-label="页面">
-      <a href="#how">做法</a>
+      <a href="#how">怎么用</a>
         <a href="#ai">AI 规划</a>
-      <a href="#try">试一下</a>
-      <a href="#routes">线路</a>
-      <a href="#areas">三段路</a>
-      <a href="#decisions">决策时间线</a>
+      <a href="#try">试用</a>
+      <a href="#routes">车程</a>
+      <a href="#areas">目的地</a>
+      <a href="#decisions">改动记录</a>
     </nav>
     <div class="nav__cta">
       <a class="nav__ghost" href="app.html#/trips">我的行程</a>
@@ -53,22 +53,18 @@
     <div class="wrap hero__in">
       <div class="hero__copy">
         <div class="hero__plate">
-          <span class="plate plate--deep"><span style="color:var(--accent)">●</span> 行程决策工作台 · 第 4 版</span>
+          <span class="plate plate--deep"><span style="color:var(--accent)">●</span> 行程规划 · 汕大周边</span>
         </div>
         <h1>说一句话，<br><em>排成几天</em>。</h1>
-        <p class="hero__lede">
-          说清去哪、几个人、想干什么。行迹会去查<strong>真实地点、真实车程和天气预报</strong>，按你的偏好排成几天——每个点位带检索来源，每段车程有分钟数。
-          排完还能逐条改时间、换点位；不想让 AI 排，也可以自己从 19 个地点里挑。
-          <strong>天气变了，只改那一段</strong>。
-        </p>
+        <p class="hero__lede">告诉它去哪、几个人、想怎么玩。天气、车程、末班车它一起算，<strong>给你一份能照着走的行程</strong>。每个地点都有出处，每段路都有分钟数。改完立刻知道几点收工。</p>
         <div class="hero__actions">
-          <a class="btn btn--on-deep" href="app.html#/ai">让 AI 排一版<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
-          <a class="btn btn--ghost-deep" href="#try">自己挑一版</a>
+          <a class="btn btn--on-deep" href="app.html#/ai">开始规划<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+          <a class="btn btn--ghost-deep" href="#try">看个例子</a>
         </div>
         <div class="hero__facts">
-          <span><i></i>AI 规划需本地服务</span>
-          <span>地图与天气走公开接口</span>
-          <span>行程数据存在这台设备上</span>
+          <span><i></i>免费，无需注册</span>
+          <span>AI 规划需要联网</span>
+          <span>行程只存在这台设备上</span>
         </div>
       </div>
 
@@ -87,20 +83,20 @@
     <div class="wrap">
       <div class="spec__grid">
         <div class="spec__cell">
-          <div class="spec__n">19<small>个真实地点</small></div>
-          <div class="spec__k">分在南澳、潮州、汕头三个片区<span>每个都写清开放时长、票价、室内外</span></div>
+          <div class="spec__n">19<small>个地点</small></div>
+          <div class="spec__k">南澳、潮州、汕头<span>开放时间、门票、室内外</span></div>
         </div>
         <div class="spec__cell">
-          <div class="spec__n">10<small>段实测车程</small></div>
-          <div class="spec__k">校门口出发，到点位上<em style="font-style:normal;color:var(--accent-deep)">分钟与票价</em><span>不写「约 1 小时」这种没用的话</span></div>
+          <div class="spec__n">10<small>段车程</small></div>
+          <div class="spec__k">校门口出发<span>几分钟、多少钱，按平峰算</span></div>
         </div>
         <div class="spec__cell">
-          <div class="spec__n">5<small>项出发前检查</small></div>
-          <div class="spec__k">末班车、换乘次数、人均预算、正餐<span>任何一项不过，行程就不算排完</span></div>
+          <div class="spec__n">5<small>项检查</small></div>
+          <div class="spec__k">末班车、换乘、预算、正餐<span>过不了会标出来</span></div>
         </div>
         <div class="spec__cell">
-          <div class="spec__n">1<small>句话开始</small></div>
-          <div class="spec__k">改一个点位，只重算受影响的那天<span>选过的地点会告诉你为什么留它</span></div>
+          <div class="spec__n">1<small>句话</small></div>
+          <div class="spec__k">去哪、几个人、几天<span>剩下的交给它</span></div>
         </div>
       </div>
     </div>
@@ -111,26 +107,26 @@
     <div class="wrap">
       <div class="head reveal">
         <div>
-          <div class="head__tag"><span class="plate plate--ink">01 / 做法</span></div>
-          <h2>AI 是编译器，<br>不是作者。</h2>
+          <div class="head__tag"><span class="plate plate--ink">01 / 怎么用</span></div>
+          <h2>它负责排，<br>你负责定。</h2>
         </div>
-        <p>大部分行程工具让你描述一句话，然后吐出一份「差不多能用」的清单。行迹反过来：候选摆在你面前，采纳、替换、改时间都由你点，工具只负责算清楚代价。</p>
+        <p>大多数行程工具让你描述一句话，然后给你一份勉强能用的清单。行迹把候选摆在你面前：采纳、替换、改时间都由你点，它只负责把代价算清楚。</p>
       </div>
       <div class="args">
         <article class="arg reveal">
           <div class="arg__n">01</div>
-          <h3>只给你能点的一条</h3>
-          <p>每条建议都带理由与代价：<b>为什么是它、要多花多少、去掉哪个才能塞进来</b>。没有理由的候选不进列表，因为排行程的人没时间验证十句话。</p>
+          <h3>每个建议都说清代价</h3>
+          <p>为什么是它、多花多少、要拿掉哪一个才塞得进来。<b>说不清的候选，不会出现在你面前。</b></p>
         </article>
         <article class="arg reveal reveal--late">
           <div class="arg__n">02</div>
           <h3>先算时间，再谈风景</h3>
-          <p>08:30 从校门口走，每个点位之间留 15 分钟缓冲，下车后留 10 分钟找路，跨片区才插一段交通，返程看末班车。<b>排不出来的行程，不叫行程</b>。</p>
+          <p>8:30 出门，点位之间留 15 分钟缓冲，跨片区才插一段车程，回程盯着末班车。<b>排不出来的行程，不会给你。</b></p>
         </article>
         <article class="arg reveal reveal--late2">
           <div class="arg__n">03</div>
-          <h3>改动留痕，能讲清楚</h3>
-          <p>每次替换、提前、改线都记成一条决策：几点改的、改了什么、为什么。出发前同伴问「怎么突然不去广济桥了」，你有一条记录可以甩过去。</p>
+          <h3>改了什么，都记得</h3>
+          <p>几点改的、改了什么、为什么。同伴问「怎么不去广济桥了」，把这条记录发给他。</p>
         </article>
       </div>
     </div>
@@ -141,10 +137,10 @@
     <div class="wrap">
       <div class="head reveal">
         <div>
-          <div class="head__tag"><span class="plate plate--ink">02 / 试一下</span></div>
+          <div class="head__tag"><span class="plate plate--ink">02 / 试用</span></div>
           <h2>先挑三个地方，<br>看它怎么排。</h2>
         </div>
-        <p>下面这 15 个点位就是工作台里的数据，点右边的方块就能加减。右侧时刻表会立刻重算：出发时间、每段交通、几点到、人均多少、赶不赶得上末班车。</p>
+        <p>点一下把地点收进来，时刻表立刻重算：几点出发、一共多久、人均多少、赶不赶得上末班车。</p>
       </div>
 
       <div class="demo">
@@ -153,9 +149,9 @@
         <div class="demo__side">
           <div id="demoBoard" class="board board--flat" aria-live="polite" aria-label="当前选择的排法"></div>
           <div class="demo__sum" id="demoSum"></div>
-          <div class="demo__empty" id="demoEmpty" hidden>还没选地点。上面点任意一行，或者直接看示例。</div>
+          <div class="demo__empty" id="demoEmpty" hidden>还没选地点。点上面任意一行试试。</div>
           <div class="demo__acts">
-            <a class="btn btn--primary" id="demoGo" href="app.html">带着这些地点去排时间
+            <a class="btn btn--primary" id="demoGo" href="app.html">带着这些去排时间
               <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
             </a>
             <button class="btn btn--ghost" type="button" id="demoSample">恢复示例</button>
@@ -170,17 +166,17 @@
     <div class="wrap">
       <div class="head reveal">
         <div>
-          <div class="head__tag"><span class="plate plate--ink">03 / 线路</span></div>
-          <h2>校门口到每个点，<br>到底几分钟。</h2>
+          <div class="head__tag"><span class="plate plate--ink">03 / 车程</span></div>
+          <h2>校门口出发，<br>到每个点要多久。</h2>
         </div>
-        <p>数字是排程用的那一份，不是宣传口径。到南澳 95 分钟、21 块，到潮州 100 分钟、34 块，南澳到潮州 150 分钟、49 块；返程末班车 20:40，21:40 回到校门口。</p>
+        <p>到南澳 95 分钟、21 块；到潮州 100 分钟、34 块。按平峰估算，不含等车和堵车。</p>
       </div>
 
       <div class="routes" id="routeList"></div>
 
       <div class="honest">
-        <span class="honest__label">数据来源</span>
-        <p><b>这些数字从哪来。</b>由项目里现有的一份交通核算表整理，按平峰算，不含等车与堵车浮动，票价按单人公交计。它够用来判断「一天塞不塞得下」，不能代替出发前的实时查询。到 2026 年 11 月 25 日课堂演示为止，没有接任何地图或票务接口。</p>
+        <span class="honest__label">说明</span>
+        <p>车程按平峰估算，票价按单人公交计。出发前请再看一眼实时路况。</p>
       </div>
     </div>
   </section>
@@ -190,10 +186,10 @@
     <div class="wrap">
       <div class="head reveal">
         <div>
-          <div class="head__tag"><span class="plate plate--ink">04 / 三段路</span></div>
+          <div class="head__tag"><span class="plate plate--ink">04 / 目的地</span></div>
           <h2>三条线，<br>三种走法。</h2>
         </div>
-        <p>南澳是要坐车的海，潮州是要走路的城，汕头是要吃的巷子。片区决定归到哪一天，也决定这一天该几点出门。</p>
+        <p>南澳是坐车的海，潮州是走路的城，汕头是吃的小巷。去哪一片，决定你几点出门。</p>
       </div>
       <div class="areas" id="areaList"></div>
     </div>
@@ -205,10 +201,10 @@
     <div class="wrap">
       <div class="head reveal">
         <div>
-          <div class="head__tag"><span class="plate plate--deep">05 / 决策时间线</span></div>
+          <div class="head__tag"><span class="plate plate--deep">05 / 改动记录</span></div>
           <h2>这一天改过三次，<br>每一次都记得。</h2>
         </div>
-        <p>时间线不是日志，是给人看的。它回答三个问题：改了什么、为什么要改、改完代价多少。下面三条来自一次真实的两日排程。</p>
+        <p>改了什么、为什么改、改完贵了多少。出发前给同伴看一遍，比解释半天快。</p>
       </div>
       <div class="tl">
         <div class="tl__list" id="decisionList"></div>
@@ -225,12 +221,12 @@
         <a class="btn btn--primary" href="app.html#/ai">让 AI 排一版
           <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
         </a>
-        <a class="link-arrow" href="#routes">先看线路是怎么算的</a>
+        <a class="link-arrow" href="#routes">看看车程怎么算</a>
       </div>
       <div class="cta__meta reveal reveal--late2">
         <div><b>不用注册</b>打开就能挑，进度自动存在这台设备上。</div>
-        <div><b>不用联网</b>单页应用，断网也能排；分享链接只是把选择写进网址。</div>
-        <div><b>可以导出</b>长图、纯文本、日历文件，发给同伴或导进手机日历。</div>
+        <div><b>AI 需要联网</b>自己挑地点可以离线；AI 规划要连服务。</div>
+        <div><b>可以导出</b>长图、文本、日历，发给同伴或导进手机。</div>
       </div>
     </div>
   </section>
@@ -244,7 +240,7 @@
           <svg class="brand__mark" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 18h5.2L12 6.6h9.5"/><circle cx="3.4" cy="18" r="1.9" fill="currentColor" stroke="none"/><circle cx="20.6" cy="6.6" r="1.9" fill="currentColor" stroke="none"/></svg>
           <span class="brand__cn" style="color:var(--on-deep)">行迹</span>
         </div>
-        <p class="foot__desc">给「负责排行程的那个人」的工作台。行程留下的痕迹，比行程本身更有用。</p>
+        <p class="foot__desc">给负责排行程的那个人。行程留下的痕迹，比行程本身更有用。</p>
       </div>
       <div>
         <h3>工具</h3>
@@ -258,9 +254,9 @@
       <div>
         <h3>数据</h3>
         <ul>
-          <li><a href="#routes">交通核算</a></li>
-          <li><a href="#areas">点位与片区</a></li>
-          <li><a href="index.html#decisions">决策样例</a></li>
+          <li><a href="#routes">车程与票价</a></li>
+          <li><a href="#areas">地点与片区</a></li>
+          <li><a href="index.html#decisions">改动记录</a></li>
         </ul>
       </div>
       <div>
@@ -274,7 +270,7 @@
     </div>
     <div class="foot__bottom">
       <span>© 2026 行迹 · 汕大版</span>
-      <span>课设原型 · 非商业服务 · 2026.11.25 课堂演示</span>
+      <span>数据：高德地图 · OSRM · 中央气象台</span>
     </div>
   </div>
 </footer>

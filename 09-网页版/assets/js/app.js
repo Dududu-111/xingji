@@ -448,7 +448,7 @@
           '<div class="dayswap__list">' + (chips || '<span class="dayswap__empty">把点位拖进来</span>') + '</div></div>';
       }).join('');
       return '<div class="dayswap"><div class="dayswap__h"><b>分天</b>' +
-        '<span>拖点位到另一天，或点 ⇄ 直接换；交通和人均会跟着重算</span></div>' +
+        '<span>拖动换到别的天，或者点 ⇄。车费和人均一起重算。</span></div>' +
         '<div class="dayswap__cols">' + cols + '</div></div>';
     })() : '';
 
@@ -476,7 +476,7 @@
       '<button type="button" data-act="people" data-v="-1" aria-label="减一个人">−</button><span>' + plan.people + '</span>' +
       '<button type="button" data-act="people" data-v="1" aria-label="加一个人">+</button></div></div>' +
       '<label class="field"><span>人均预算</span><input class="input" type="number" id="tripBudget" min="100" max="3000" step="50" value="' + plan.budget + '"></label>' +
-      '<div class="tripctl__hint">改完立刻重算；每次改动都能撤销。</div>' +
+      '<div class="tripctl__hint">改完立刻重算。</div>' +
       '</div>';
 
     var printRows = plan.days.map(function (d, i) {
@@ -512,7 +512,7 @@
 
       (can.checks ? '<div class="card card--pad" style="margin-top:14px">' +
       '<div class="row-between" style="margin-bottom:4px"><b style="font-size:13px">' + plan.checks.filter(function (c) { return c.ok; }).length + ' 项校验通过 · ' + plan.checks.filter(function (c) { return !c.ok; }).length + ' 项要注意</b>' +
-      '<span class="mono-sm">' + (plan.checks.every(function (c) { return c.ok; }) ? '可以直接出发' : '先看下面标红的') + '</span></div>' +
+      '<span class="mono-sm">' + (plan.checks.every(function (c) { return c.ok; }) ? '可以直接出发' : '逐项检查') + '</span></div>' +
       '<div class="checks">' + checks + '</div></div>' : '') +
 
       (swap ? '<div class="card card--pad" style="margin-top:14px">' + swap + '</div>' : '') +
@@ -682,7 +682,7 @@
       (draftOn() ? '<div class="banner banner--warn"><span>有 ' + draftCount() + ' 处改动还没应用，导出的是已保存的版本。</span>' +
         '<span class="banner__acts"><button class="btn btn--primary btn--sm" data-act="draft-apply">应用改动</button></span></div>' : '') +
       '<div class="pagehead"><div class="pagehead__t"><h1>发给同伴</h1>' +
-      '<p>四种给法：长图、纯文本、日历文件、只读链接。都在本地生成，不上传。</p></div>' +
+      '<p>发长图、贴文本、导日历，或者发一个只读链接。都在本地生成。</p></div>' +
       '<div class="pagehead__acts"><button class="btn btn--ghost btn--sm" data-act="print">打印这份</button></div></div>' +
       (SHARE ? '' : shareVisCard()) +
       '<div class="tabs" role="tablist" aria-label="导出格式">' +
@@ -709,7 +709,7 @@
         '><span class="switch__track"><i></i></span><span class="switch__t">' + label + '</span></label>';
     }
     return '<div class="card card--pad viscard">' +
-      '<div class="viscard__h"><b>链接里给对方看什么</b><span class="mono-sm">只影响只读链接；长图、文本、日历始终是完整版</span></div>' +
+      '<div class="viscard__h"><b>链接里给对方看什么</b><span class="mono-sm">只影响分享链接。长图和日历始终完整。</span></div>' +
       '<div class="visrow">' + one('money', '花销') + one('people', '同行人数') +
       one('checks', '出发前校验') + one('notes', '点位说明') + '</div></div>';
   }
@@ -776,7 +776,7 @@
       '</div>' +
       '<div class="card card--pad" style="margin-top:14px">' +
       '<b style="font-size:13px">备份与迁移</b>' +
-      '<p style="font-size:12.5px;color:var(--muted);margin-top:6px">导出一个 JSON 文件，换电脑、换浏览器时再导入，行程和你自己加的地点都在里面。两者都只在你本地完成。</p>' +
+      '<p style="font-size:12.5px;color:var(--muted);margin-top:6px">导出成 JSON，换设备时再导入。行程和你自己加的地点都在里面。</p>' +
       '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">' +
       '<button class="btn btn--ghost btn--sm" data-act="export-json">导出备份</button>' +
       '<label class="btn btn--ghost btn--sm" style="cursor:pointer">导入备份<input type="file" id="importFile" accept="application/json,.json" hidden></label>' +
@@ -930,7 +930,7 @@
     if (tab === 'img') {
       host.innerHTML = '<h3>2:3 长图</h3><p>900×1350，直接存下来发群。点位多的时候每张最多画 8 段。</p>' +
         '<button class="btn btn--primary btn--sm" data-act="dl-png">下载 PNG</button>' +
-        '<p class="mono-sm">画布在本地渲染，不走截图服务。</p>';
+        '<p class="mono-sm">在本地生成，不经过服务器。</p>';
     } else if (tab === 'txt') {
       host.innerHTML = '<h3>纯文本</h3><p>粘到微信、备忘录都行，一行一段。</p>' +
         '<button class="btn btn--primary btn--sm" data-act="copy-text">复制全文</button>' +
@@ -1368,7 +1368,7 @@ var lastRoute = '';
     if (hit) { go('#/area/' + hit.id); return; }
     var place = allPlaces().filter(function (p) { return p.name.indexOf(v) >= 0; })[0];
     if (place) { go('#/area/' + place.area); return; }
-    toast('演示数据里只有南澳、潮州、汕头三个片区；别的地方可以自己加');
+    toast('目前支持南澳、潮州、汕头；别的地方可以先自己加。');
   }
 
   function copy(text) {

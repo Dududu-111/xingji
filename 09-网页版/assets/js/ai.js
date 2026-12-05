@@ -61,7 +61,7 @@
   async function probe() {
     if (location.protocol === 'file:') {
       API.up = false;
-      API.why = 'file:// 打开时没有后端。用 `node server/index.mjs` 起服务后访问 http://127.0.0.1:8787/app.html#/ai';
+      API.why = 'AI 规划需要连服务。自己挑地点可以离线用。';
       return API;
     }
     try {
@@ -89,7 +89,7 @@
         '<label class="aichip"><span>人均预算</span>' +
           '<input type="number" min="0" max="99999" step="50" id="aiBudget" value="' + v.budget + '" placeholder="不限"></label>' +
         '<label class="aichip"><span>节奏</span>' +
-          '<select id="aiPace"><option value="">按文字判断</option><option>轻松</option><option>标准</option><option>紧凑</option></select></label>' +
+          '<select id="aiPace"><option value="">按文字</option><option>轻松</option><option>标准</option><option>紧凑</option></select></label>' +
         '<label class="aichip aichip--date"><span>出发</span>' +
           '<input type="date" id="aiDate" value="' + v.date + '"></label>' +
       '</div>';
@@ -109,6 +109,11 @@
       '<section class="card ai__ask">' +
         '<label class="ai__label" for="aiBrief">这次想怎么玩</label>' +
         '<textarea class="input ai__brief" id="aiBrief" rows="3" placeholder="例：南澳两天，喜欢海边和拍照，两个女生，预算一人 400，节奏轻松"></textarea>' +
+        '<div class="ai__samples">' +
+          '<button type="button" class="ai__sample" data-sample="南澳两天，喜欢海边和拍照，两个女生，预算一人 400，节奏轻松">南澳两天 · 海边拍照</button>' +
+          '<button type="button" class="ai__sample" data-sample="潮州一日，想看古迹、吃一顿牛肉火锅，两个人，人均 200">潮州一日 · 古迹和牛肉</button>' +
+          '<button type="button" class="ai__sample" data-sample="带爸妈去汕头半天，不想走太多路，吃饭要能坐下来，人均 150">汕头半天 · 陪爸妈</button>' +
+        '</div>' +
         chipsHTML({ days: '', people: '', budget: '', date: iso }) +
         '<div class="ai__act">' +
           '<button class="btn btn--primary" id="aiGo" type="button">开始规划</button>' +
@@ -121,9 +126,18 @@
         '<ol class="ai__log" id="aiLog"></ol>' +
       '</section>' +
       '<section id="aiResult" hidden></section>' +
-      '<p class="tip ai__foot">规划用的是高德地图 / OSRM 车程、高德或中央气象台的预报，每个点位都附来源（高德地点页或检索到的攻略）。车程是估算，出发前以实时路况为准。</p>' +
+      '<p class="tip ai__foot">车程按高德和 OSRM 估算，天气来自中央气象台。出发前请再看一眼实时路况。</p>' +
     '</div>';
   }
+
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-sample]');
+    if (!b) return;
+    var ta = document.getElementById('aiBrief');
+    if (!ta) return;
+    ta.value = b.getAttribute('data-sample');
+    ta.focus();
+  });
 
   /* ------------------------------------------------------------ 日志 */
   function logLine(text, kind, serverT) {
@@ -384,9 +398,8 @@
       var hint = document.getElementById('aiHint');
       if (!hint) return;
       if (s.up) {
-        hint.textContent = '服务在线 · ' + (s.providers.search || '?') + ' 检索 · ' +
-          (s.providers.weather || '?') + ' 天气 · ' + (s.providers.amap ? '高德' : 'OSM/OSRM') + ' 路线' +
-          (s.model ? ' · ' + s.model : '');
+        hint.textContent = '服务在线 · ' + (s.providers.amap ? '高德地图' : 'OSM') +
+          ' · ' + (s.providers.weather ? '中央气象台' : '天气') + ' · 约 5 秒出结果';
       } else {
         hint.textContent = s.why;
         hint.classList.add('ai__hint--bad');
