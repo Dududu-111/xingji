@@ -76,7 +76,7 @@
     if (draftOn()) { var pv = previewPlan(); if (pv) return pv; }
     return S.plan();
   }
-  /* 每个改动的人话描述，用在预览条与清单里 */
+  /* 每个调整的人话描述，用在预览条与清单里 */
   function draftLabel(id) {
     var p = S.place(id);
     var name = (p && p.name) || id;
@@ -87,7 +87,7 @@
     if (ov.dur) bits.push('待 ' + E.dur(ov.dur));
     if (ov.cost != null) bits.push(ov.cost ? money(ov.cost) : '免费');
     if (ov.day != null) bits.push('换到 D' + (ov.day + 1));
-    return { name: name, what: bits.join(' · ') || '改动' };
+    return { name: name, what: bits.join(' · ') || '调整' };
   }
   function stageEdit(id, patch) {
     if (!DRAFT) DRAFT = { ov: {}, rm: {} };
@@ -123,7 +123,7 @@
     var dPer = saved && pv ? pv.per - saved.per : 0;
     var tally = draftTally();
     var bits = tally.places
-      ? tally.places + ' 个点位' + (tally.items > tally.places ? ' · ' + tally.items + ' 项调整' : ' 有改动')
+      ? tally.places + ' 个地点' + (tally.items > tally.places ? ' · ' + tally.items + ' 处调整' : ' 有调整')
       : '只调整了顺序';
     if (saved && pv) {
       var ends = [];
@@ -141,7 +141,7 @@
       var pvBad = pv.checks.filter(function (c) { return !c.ok; }).length;
       if (savedBad !== pvBad) bits += ' · 要注意 ' + savedBad + ' → ' + pvBad + ' 项';
     }
-    var orderChip = DRAFT.order ? '<span class="dbar__i">点位顺序调整</span>' : '';
+    var orderChip = DRAFT.order ? '<span class="dbar__i">顺序调整</span>' : '';
     var list = Object.keys(DRAFT.rm || {}).map(function (id) { return '<span class="dbar__i">' + esc(draftLabel(id).name) + ' 移出</span>'; })
       .concat(Object.keys(DRAFT.ov || {}).map(function (id) { var l = draftLabel(id); return '<span class="dbar__i">' + esc(l.name) + ' · ' + esc(l.what) + '</span>'; }))
       .join('') + orderChip;
@@ -199,11 +199,11 @@
     if (SHARE) {
       host.innerHTML = '<span class="side__k">分享预览</span>' +
         '<div class="side__plan"><b>' + esc(plan ? plan.title : '一份行程') + '</b><span>' +
-        (plan ? plan.days.length + ' 天 · ' + plan.picks.length + ' 个点位 · 只读' : '只读') + '</span></div>';
+        (plan ? plan.days.length + ' 天 · ' + plan.picks.length + ' 个地点 · 只读' : '只读') + '</span></div>';
       return;
     }
     if (!plan) {
-      host.innerHTML = '<span class="side__k">当前行程</span><div class="side__plan"><b>还没有地点</b><span>去「挑地点」加三个试试</span></div>';
+      host.innerHTML = '<span class="side__k">当前行程</span><div class="side__plan"><b>还没有地点</b><span>去「地点」挑几个试试</span></div>';
     } else {
       var days = plan.days.map(function (d, i) {
         return '<a href="#/day/' + d.id + '"><b>D' + (i + 1) + '</b>' + esc(d.name) +
@@ -258,7 +258,7 @@
         '<span class="acard__img"><img src="' + esc(a.img) + '" alt="' + esc(a.title) + '" width="640" height="400" loading="lazy"></span>' +
         '<span class="acard__b"><span class="acard__t"><b>' + esc(a.title) + '</b><span>' + n + ' 个地点</span></span>' +
         '<span class="acard__m">单程 ' + money(fare) + ' · 建议 1 天</span>' +
-        '<span class="acard__go">看这 ' + n + ' 个点位 →</span></span></a>';
+        '<span class="acard__go">看这 ' + n + ' 个地点 →</span></span></a>';
     }).join('');
 
     var chips = allPlaces().map(function (p) {
@@ -277,20 +277,20 @@
 
     return '<div class="view">' +
       '<div class="pagehead"><div class="pagehead__t"><h1>从这些开始逛逛</h1>' +
-      '<p>选一片看点位，把想去的收进来。攒到三个，就能排一天。</p></div>' +
+      '<p>选一片看地点，把想去的收进来。攒到三个，就能排一天。</p></div>' +
       '<div class="pagehead__acts">' +
       '<button class="btn btn--ghost btn--sm" data-act="new-place">+ 自己的地点</button>' +
-      '<a class="btn btn--ghost btn--sm" href="#/trips">我的行程</a></div></div>' +
+      '<a class="btn btn--ghost btn--sm" href="#/trips">已保存</a></div></div>' +
       resume +
       '<div class="areas3">' + cards + '</div>' +
       '<div style="margin-top:22px" class="field field--search">' +
       '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.4"/><path d="M10.4 10.4 14 14"/></svg>' +
       '<label class="sr-only" for="planAsk">搜地点</label>' +
-      '<input class="input" id="planAsk" placeholder="搜地点，或者输入「南澳」「潮州」「汕头」直接进那片" autocomplete="off">' +
+      '<input class="input" id="planAsk" placeholder="搜地点，或输入「南澳」「潮州」「汕头」" autocomplete="off">' +
       '</div>' +
       '<hr class="hr">' +
-      '<div class="quick"><div class="quick__h"><b>或者直接点名</b><span>点一下收进计划，再点一下拿出去</span></div>' +
-      '<div class="filters" role="group" aria-label="筛选点位">' +
+      '<div class="quick"><div class="quick__h"><b>一个一个挑</b><span>点一下加入，再点一下拿掉</span></div>' +
+      '<div class="filters" role="group" aria-label="筛选地点">' +
       '<button type="button" class="fchip" data-f="all" aria-pressed="true">全部</button>' +
       '<button type="button" class="fchip" data-f="free" aria-pressed="false">免费</button>' +
       '<button type="button" class="fchip" data-f="indoor" aria-pressed="false">室内</button>' +
@@ -298,8 +298,8 @@
       '<button type="button" class="fchip" data-f="custom" aria-pressed="false">我加的</button>' +
       '</div>' +
       '<div class="quick__wrap" id="quickWrap">' + chips + '</div>' +
-      '<p class="mono-sm quick__none" id="quickNone" hidden>没有符合条件的点位。</p></div>' +
-      '<p class="mono-sm" style="margin-top:22px">' + allPlaces().length + ' 个地点 · 3 个片区 · 10 段交通 · 数据存在这台设备上</p>' +
+      '<p class="mono-sm quick__none" id="quickNone" hidden>没有符合条件的地点。</p></div>' +
+      '<p class="mono-sm" style="margin-top:22px">' + allPlaces().length + ' 个地点 · 3 个地方 · 10 条车程 · 都存在这台设备上</p>' +
       '</div>';
   }
 
@@ -327,7 +327,7 @@
     return '<div class="view">' +
       '<div class="crumb"><a href="#/plan">挑地点</a><span>/</span>' + esc(a.name) + '</div>' +
       '<div class="hero-img"><img src="' + esc(a.img) + '" alt="' + esc(a.title) + '">' +
-      '<div class="hero-img__cap"><span>' + list.length + ' 个点位</span><span>' + esc(a.best) + '</span></div></div>' +
+      '<div class="hero-img__cap"><span>' + list.length + ' 个地点</span><span>' + esc(a.best) + '</span></div></div>' +
       '<div class="stats">' +
       '<div><b>' + list.length + '</b><span>个地点在这一片</span></div>' +
       '<div><b>' + Math.round(list.reduce(function (n, p) { return n + p.dur; }, 0) / 60) + ' 小时</b><span>走完全部要的时间</span></div>' +
@@ -335,7 +335,7 @@
       '</div>' +
       '<div class="pagehead" style="margin:18px 0 6px"><div class="pagehead__t"><h1>' + esc(a.title) + '</h1>' +
       '<p>' + esc(a.desc) + '</p></div>' +
-      '<div class="pagehead__acts"><button class="btn btn--ghost btn--sm" data-act="new-place" data-v="' + id + '">+ 在这一片加地点</button></div></div>' +
+      '<div class="pagehead__acts"><button class="btn btn--ghost btn--sm" data-act="new-place" data-v="' + id + '">在这一片加地点</button></div></div>' +
       '<div class="plist">' + items + '</div>' +
       '<div class="bar-actions"><div><b>' + chosen + '</b> <span>个已选 · ' + esc(a.name) + '</span></div>' +
       '<div class="bar-actions__acts">' +
@@ -367,8 +367,8 @@
     }).join('');
 
     return '<div class="view">' +
-      '<div class="crumb"><a href="#/plan">挑地点</a><span>/</span>' + (isNew ? '加一个自己的地点' : '编辑地点') + '</div>' +
-      '<div class="pagehead"><div class="pagehead__t"><h1>' + (isNew ? '加一个自己的地点' : esc(p.name)) + '</h1>' +
+      '<div class="crumb"><a href="#/plan">挑地点</a><span>/</span>' + (isNew ? '添加地点' : '修改地点') + '</div>' +
+      '<div class="pagehead"><div class="pagehead__t"><h1>' + (isNew ? '添加地点' : esc(p.name)) + '</h1>' +
       '<p>不在那 15 个里的地方也能排：填清楚在哪一片、大概玩多久、门票多少，它就会照着算。</p></div>' +
       '<div class="pagehead__acts"><a class="btn btn--ghost btn--sm" href="#/plan">取消</a></div></div>' +
       '<div class="card card--pad"><form id="placeForm" class="formgrid">' +
@@ -379,10 +379,10 @@
       '<label class="field"><span>门票 / 人均</span><input class="input" name="cost" type="number" min="0" max="2000" step="1" value="' + (p ? p.cost : 0) + '"></label>' +
       '<label class="field field--check"><span><input type="checkbox" name="indoor"' + (p && p.indoor ? ' checked' : '') + '> 室内（下雨也能去）</span></label>' +
       '<label class="field field--check"><span><input type="checkbox" name="food"' + (p && p.food ? ' checked' : '') + '> 这是吃饭的地方</span></label>' +
-      '<label class="field field--wide"><span>一句话说明（可以留空）</span><input class="input" name="note" maxlength="80" value="' + esc(p ? p.note : '') + '" placeholder="几点关门、怎么去、要排队吗"></label>' +
+      '<label class="field field--wide"><span>说明（可不填）</span><input class="input" name="note" maxlength="80" value="' + esc(p ? p.note : '') + '" placeholder="几点关门、怎么去、要排队吗"></label>' +
       '<div class="formgrid__acts">' +
-      '<button class="btn btn--primary btn--sm" type="submit">' + (isNew ? '加进计划' : '保存修改') + '</button>' +
-      (isNew ? '' : '<button class="btn btn--ghost btn--sm" type="button" data-act="del-place" data-v="' + p.id + '">删除这个地点</button>') +
+      '<button class="btn btn--primary btn--sm" type="submit">' + (isNew ? '加入行程' : '保存') + '</button>' +
+      (isNew ? '' : '<button class="btn btn--ghost btn--sm" type="button" data-act="del-place" data-v="' + p.id + '">删除地点</button>') +
       '</div></form></div>' +
       '<p class="mono-sm" style="margin-top:12px">只存在这台设备上；想带回自己的行程，用「我的 → 导出备份」。</p>' +
       '</div>';
@@ -419,8 +419,8 @@
     var subText = readOnly
       ? (plan.days[0] ? plan.days[0].date + ' ' + plan.days[0].week : '') +
         (plan.days[1] ? ' 至 ' + plan.days[1].date + ' ' + plan.days[1].week : '') +
-        (can.people ? ' · ' + plan.people + ' 人' : '') + ' · ' + plan.picks.length + ' 个点位'
-      : plan.sub + ' · ' + plan.picks.length + ' 个点位';
+        (can.people ? ' · ' + plan.people + ' 人' : '') + ' · ' + plan.picks.length + ' 个地点'
+      : plan.sub + ' · ' + plan.picks.length + ' 个地点';
 
     var days = plan.days.map(function (d, i) {
       var spots = d.rows.filter(function (r) { return r.type === 'spot'; }).length;
@@ -429,7 +429,7 @@
       return '<' + tag + ' class="drow' + (readOnly ? ' drow--ro' : '') + '"' + hrefAttr + '>' +
         '<span class="drow__d">D' + (i + 1) + '</span>' +
         '<span class="drow__b"><b>' + esc(d.name) + '</b><span>' + esc(d.date) + ' ' + esc(d.week) + ' · ' +
-        (d.rows.length ? esc(d.rows[0].t) : '--:--') + ' 出发 · ' + spots + ' 个点位' + (d.stay ? ' · 岛上过夜' : '') + '</span></span>' +
+        (d.rows.length ? esc(d.rows[0].t) : '--:--') + ' 出发 · ' + spots + ' 个地点' + (d.stay ? ' · 岛上过夜' : '') + '</span></span>' +
         (can.money ? '<span class="drow__m">' + money(d.cost + d.stay) + '<span>当天人均</span></span>' : '') +
         (readOnly ? '' : '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg>') +
         '</' + tag + '>';
@@ -445,10 +445,10 @@
         }).join('');
         return '<div class="dayswap__col" data-day="' + i + '">' +
           '<div class="dayswap__t"><b>D' + (i + 1) + '</b><span>' + esc(d.date) + ' ' + esc(d.week) + '</span></div>' +
-          '<div class="dayswap__list">' + (chips || '<span class="dayswap__empty">把点位拖进来</span>') + '</div></div>';
+          '<div class="dayswap__list">' + (chips || '<span class="dayswap__empty">把地点拖进来</span>') + '</div></div>';
       }).join('');
       return '<div class="dayswap"><div class="dayswap__h"><b>分天</b>' +
-        '<span>拖动换到别的天，或者点 ⇄。车费和人均一起重算。</span></div>' +
+        '<span>拖到另一天，或点 ⇄。</span></div>' +
         '<div class="dayswap__cols">' + cols + '</div></div>';
     })() : '';
 
@@ -458,7 +458,7 @@
         '<span>只读，不会覆盖你自己的数据。</span>' +
         '<div class="banner__acts">' +
         '<button class="btn btn--primary btn--sm" data-act="adopt">复制到我的行程</button>' +
-        '<a class="btn btn--ghost btn--sm" href="#/plan">去我自己的工作台</a></div></div>';
+        '<a class="btn btn--ghost btn--sm" href="#/plan">去我的行程</a></div></div>';
     }
 
     var acts = readOnly ? '' :
@@ -507,19 +507,19 @@
       '<div class="money"><span class="money__per">' + money(plan.per) + '</span>' +
       '<span class="money__r"><span>余 ' + money(Math.max(0, plan.remain)) + '</span><b>' + plan.people + ' 人合计 ' + money(plan.total) + '</b></span></div>' +
       '<div class="progress"><i class="' + (over ? 'over' : '') + '" style="width:' + pctUsed + '%"></i></div>' +
-      '<div class="progress-meta"><span>已用 ' + pctUsed + '%</span><span>' + plan.picks.length + ' 个点位 · ' + plan.days.length + ' 天</span></div>' +
+      '<div class="progress-meta"><span>已用 ' + pctUsed + '%</span><span>' + plan.picks.length + ' 个地点 · ' + plan.days.length + ' 天</span></div>' +
       '</div></div>' : '') +
 
       (can.checks ? '<div class="card card--pad" style="margin-top:14px">' +
-      '<div class="row-between" style="margin-bottom:4px"><b style="font-size:13px">' + plan.checks.filter(function (c) { return c.ok; }).length + ' 项校验通过 · ' + plan.checks.filter(function (c) { return !c.ok; }).length + ' 项要注意</b>' +
+      '<div class="row-between" style="margin-bottom:4px"><b style="font-size:13px">' + plan.checks.filter(function (c) { return c.ok; }).length + ' 项检查通过 · ' + plan.checks.filter(function (c) { return !c.ok; }).length + ' 项要注意</b>' +
       '<span class="mono-sm">' + (plan.checks.every(function (c) { return c.ok; }) ? '可以直接出发' : '逐项检查') + '</span></div>' +
       '<div class="checks">' + checks + '</div></div>' : '') +
 
       (swap ? '<div class="card card--pad" style="margin-top:14px">' + swap + '</div>' : '') +
       '<div class="row-between" style="margin:22px 0 6px"><h2 style="font-size:15px;font-weight:500">行程</h2>' +
-      '<span class="mono-sm">' + plan.days.length + ' 天 · ' + plan.days.reduce(function (n, d) { return n + d.rows.filter(function (r) { return r.type === 'spot'; }).length; }, 0) + ' 个点位</span></div>' +
+      '<span class="mono-sm">' + plan.days.length + ' 天 · ' + plan.days.reduce(function (n, d) { return n + d.rows.filter(function (r) { return r.type === 'spot'; }).length; }, 0) + ' 个地点</span></div>' +
       '<div class="days">' + days + '</div>' +
-      (can.checks ? '<p class="mono-sm" style="margin-top:14px">' + esc(bind.text) + '。改一个点位，只重算受影响的那天。</p>' : '') +
+      (can.checks ? '<p class="mono-sm" style="margin-top:14px">' + esc(bind.text) + '。改一个地点，只重算受影响的那天。</p>' : '') +
       '<div class="printonly">' + printRows +
       '<p class="pfoot">人均 ' + money(plan.per) + ' · ' + plan.people + ' 人合计 ' + money(plan.total) +
       ' · ' + esc(bind.text) + '</p></div>' +
@@ -606,7 +606,7 @@
 
     var lateWarn = d.endMin > 21 * 60 + 30
       ? '<div class="tip" style="margin-bottom:12px"><i class="tip__i">!</i><div><b>这一天排到 ' + E.fromMin(d.endMin) + '。</b>' +
-        '末班车 22:10，留出回校的时间；嫌赶就把某个点位缩短或者移出。</div></div>'
+        '末班车 22:10，留出回校的时间；嫌赶就把某个地点缩短、或者移出。</div></div>'
       : '';
 
     return '<div class="view">' +
@@ -614,10 +614,10 @@
       '<div class="pagehead"><div class="pagehead__t"><h1>D' + (idx + 1) + ' ' + esc(d.name) + '</h1>' +
       '<p>' + esc(d.date) + ' ' + esc(d.week) + ' · ' + (d.rows.length ? esc(d.rows[0].t) : '--:--') + ' 出发 · 当天人均 ' + money(d.cost + d.stay) + '</p></div>' +
       '<div class="pagehead__acts"><a class="btn btn--ghost btn--sm" href="#/trip">← 回行程</a>' +
-      '<a class="btn btn--ghost btn--sm" href="#/plan">+ 加点位</a></div></div>' +
+      '<a class="btn btn--ghost btn--sm" href="#/plan">+ 加地点</a></div></div>' +
       lateWarn +
       '<div class="day2"><div class="card card--pad"><div class="tl2">' + rows + '</div>' +
-      '<p class="mono-sm" style="margin-top:10px">每个点位之间留 15 分钟缓冲，下车后留 10 分钟找路。' +
+      '<p class="mono-sm" style="margin-top:10px">地点之间留 15 分钟缓冲，下车后留 10 分钟找路。' +
       (d.stay ? '这一晚住岛上，按 ' + money(d.stay) + ' 计。' : '') + '</p></div>' +
       rail + '</div>' +
       '</div>';
@@ -657,7 +657,7 @@
       '<div><b>' + money(plan.budget * plan.people) + '</b>总预算</div></div>' +
       '</div>' +
       '<div class="card card--pad" style="margin-top:14px">' +
-      '<div class="row-between" style="margin-bottom:12px"><b style="font-size:13px">按天拆开</b><span class="mono-sm">每天结束时重算一次</span></div>' +
+      '<div class="row-between" style="margin-bottom:12px"><b style="font-size:13px">每天的花费</b><span class="mono-sm">每天单独算</span></div>' +
       '<div class="bl">' + dayBars + '</div>' +
       '</div>' +
       '<div class="card card--pad" style="margin-top:14px">' +
@@ -679,8 +679,8 @@
 
     return '<div class="view">' +
       '<div class="crumb"><a href="#/trip">' + esc(tripTitle(plan)) + '</a><span>/</span>导出</div>' +
-      (draftOn() ? '<div class="banner banner--warn"><span>有 ' + draftCount() + ' 处改动还没应用，导出的是已保存的版本。</span>' +
-        '<span class="banner__acts"><button class="btn btn--primary btn--sm" data-act="draft-apply">应用改动</button></span></div>' : '') +
+      (draftOn() ? '<div class="banner banner--warn"><span>有 ' + draftCount() + ' 处调整还没应用，导出的是已保存的版本。</span>' +
+        '<span class="banner__acts"><button class="btn btn--primary btn--sm" data-act="draft-apply">应用调整</button></span></div>' : '') +
       '<div class="pagehead"><div class="pagehead__t"><h1>发给同伴</h1>' +
       '<p>发长图、贴文本、导日历，或者发一个只读链接。都在本地生成。</p></div>' +
       '<div class="pagehead__acts"><button class="btn btn--ghost btn--sm" data-act="print">打印这份</button></div></div>' +
@@ -691,7 +691,7 @@
       '<button role="tab" aria-selected="false" data-tab="ics">日历</button>' +
       '<button role="tab" aria-selected="false" data-tab="link">链接</button></div>' +
       '<div class="export">' +
-      '<div class="export__prev"><canvas id="expCanvas" width="900" height="1350" aria-label="导出的行程长图预览"></canvas></div>' +
+      '<div class="export__prev"><canvas id="expCanvas" width="900" height="1350" aria-label="行程长图预览"></canvas></div>' +
       '<div class="export__b" id="expPanel"></div>' +
       '</div></div>' +
       '<textarea id="expText" class="sr-only" aria-hidden="true">' + esc(text) + '</textarea>' +
@@ -709,9 +709,9 @@
         '><span class="switch__track"><i></i></span><span class="switch__t">' + label + '</span></label>';
     }
     return '<div class="card card--pad viscard">' +
-      '<div class="viscard__h"><b>链接里给对方看什么</b><span class="mono-sm">只影响分享链接。长图和日历始终完整。</span></div>' +
+      '<div class="viscard__h"><b>分享链接里显示什么</b><span class="mono-sm">只影响分享链接。长图和日历始终完整。</span></div>' +
       '<div class="visrow">' + one('money', '花销') + one('people', '同行人数') +
-      one('checks', '出发前校验') + one('notes', '点位说明') + '</div></div>';
+      one('checks', '出发前校验') + one('notes', '地点说明') + '</div></div>';
   }
 
   /* ---------------- 我的行程 ---------------- */
@@ -720,7 +720,7 @@
     var cur = tripNow();
     var body;
     if (!list.length) {
-      body = '<div class="empty"><b>还没有行程</b><p>新建一份，开始挑地点。</p></div>';
+      body = '<div class="empty"><b>还没有行程</b><p>新建行程，开始挑地点。</p></div>';
     } else {
       body = '<div class="trips">' + list.map(function (t) {
         var p = E.schedule(t.picks, { people: t.people, budget: t.budget, date: t.date, overrides: t.overrides, resolve: S.place });
@@ -728,8 +728,8 @@
         var isCur = cur && cur.id === t.id;
         return '<div class="tcard' + (isCur ? ' tcard--cur' : '') + '">' +
           '<span class="tcard__img">' + (img ? '<img src="' + esc(img) + '" alt="">' : '') + '</span>' +
-          '<span class="tcard__b"><b>' + esc(t.name || (p ? p.title : '空白行程')) + '</b>' +
-          '<span>' + esc(t.date) + ' · ' + t.people + ' 人 · ' + t.picks.length + ' 个点位' +
+          '<span class="tcard__b"><b>' + esc(t.name || (p ? p.title : '空行程')) + '</b>' +
+          '<span>' + esc(t.date) + ' · ' + t.people + ' 人 · ' + t.picks.length + ' 个地点' +
           (p ? ' · 人均 ' + money(p.per) : '') + (isCur ? ' · 正在编辑' : '') + '</span></span>' +
           '<span class="tcard__acts">' +
           '<a class="btn btn--ghost btn--sm" href="#/trip" data-act="open-trip" data-v="' + t.id + '">打开</a>' +
@@ -743,9 +743,9 @@
       '<p>每一份都是独立的：自己的日期、人数、预算和地点清单。存在这台设备上。</p></div>' +
       '<div class="pagehead__acts"><a class="btn btn--ghost btn--sm" href="#/me">备份</a></div></div>' +
       '<div class="card card--pad newtrip">' +
-      '<div class="row-between" style="margin-bottom:10px"><b style="font-size:13px">新建一份</b><span class="mono-sm">日期可以以后再改</span></div>' +
+      '<div class="row-between" style="margin-bottom:10px"><b style="font-size:13px">新建行程</b><span class="mono-sm">以后也能改</span></div>' +
       '<form id="newTripForm" class="tripform">' +
-      '<label class="field"><span>名字（可留空）</span><input class="input" name="name" maxlength="40" placeholder="周末两日"></label>' +
+      '<label class="field"><span>名称（可不填）</span><input class="input" name="name" maxlength="40" placeholder="周末两日"></label>' +
       '<label class="field"><span>出发日期</span><input class="input" type="date" name="date" value="' + today() + '"></label>' +
       '<label class="field"><span>人数</span><input class="input" type="number" name="people" min="1" max="8" value="2"></label>' +
       '<label class="field"><span>人均预算</span><input class="input" type="number" name="budget" min="100" max="3000" step="50" value="400"></label>' +
@@ -759,16 +759,16 @@
     var tripsN = S.trips().length;
     var customN = Object.keys(S.state.custom || {}).length;
     var ok = S.storageOK();
-    return '<div class="view"><div class="pagehead"><div class="pagehead__t"><h1>我的</h1>' +
-      '<p>行程、地点、备份。没有账号系统，也没有服务端。</p></div></div>' +
-      (ok ? '' : '<div class="banner banner--warn"><b>这个浏览器存不住数据。</b><span>可能是无痕模式或存储已满。改动只在当前这一页有效，建议先导出备份。</span></div>') +
+    return '<div class="view"><div class="pagehead"><div class="pagehead__t"><h1>设置</h1>' +
+      '<p>行程都在你自己这台设备上，不需要注册。</p></div></div>' +
+      (ok ? '' : '<div class="banner banner--warn"><b>这个浏览器存不了数据。</b><span>可能是无痕模式或存储已满。调整只在当前这一页有效，建议先导出备份。</span></div>') +
       '<div class="card card--pad"><div class="dl">' +
       '<div><b>' + tripsN + ' 份</b>行程</div>' +
-      '<div><b>' + (t ? t.picks.length : 0) + ' 个</b>当前点位</div>' +
-      '<div><b>' + customN + ' 个</b>自己加的地点</div>' +
-      '<div><b>v5 · 2026.12</b>网页版</div>' +
+      '<div><b>' + (t ? t.picks.length : 0) + ' 个</b>已选地点</div>' +
+      '<div><b>' + customN + ' 个</b>你自己加的</div>' +
+      '<div><b>存在本机</b>不用注册</div>' +
       '</div><hr class="hr">' +
-      '<div class="row-between"><div class="field" style="flex:0 0 200px"><label for="bud2">当前行程的人均预算</label>' +
+      '<div class="row-between"><div class="field" style="flex:0 0 200px"><label for="bud2">人均预算</label>' +
       '<input class="input" id="bud2" type="number" min="100" max="3000" step="50" value="' + (t ? t.budget : 400) + '"></div>' +
       '<div class="field"><label>同行人数</label><div class="stepper">' +
       '<button type="button" data-act="people" data-v="-1" aria-label="减一个人">−</button><span>' + (t ? t.people : 2) + '</span>' +
@@ -776,15 +776,15 @@
       '</div>' +
       '<div class="card card--pad" style="margin-top:14px">' +
       '<b style="font-size:13px">备份与迁移</b>' +
-      '<p style="font-size:12.5px;color:var(--muted);margin-top:6px">导出成 JSON，换设备时再导入。行程和你自己加的地点都在里面。</p>' +
+      '<p style="font-size:12.5px;color:var(--muted);margin-top:6px">导出成文件，换设备时导入。行程和你加的地点都在里面。</p>' +
       '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">' +
       '<button class="btn btn--ghost btn--sm" data-act="export-json">导出备份</button>' +
-      '<label class="btn btn--ghost btn--sm" style="cursor:pointer">导入备份<input type="file" id="importFile" accept="application/json,.json" hidden></label>' +
+      '<label class="btn btn--ghost btn--sm" style="cursor:pointer">导入<input type="file" id="importFile" accept="application/json,.json" hidden></label>' +
       '<button class="btn btn--ghost btn--sm" data-act="reset">清空全部数据</button>' +
       '</div></div>' +
       '<div class="card card--pad" style="margin-top:14px">' +
-      '<b style="font-size:13px">数据怎么处理</b>' +
-      '<p style="font-size:12.5px;color:var(--muted);margin-top:6px">行程、地点、预算都在这台设备的 localStorage（键名 xingji.v2）。没有埋点、没有第三方脚本，页面不发起任何网络请求。清空浏览器数据会一起清掉，所以重要行程记得导出备份。</p>' +
+      '<b style="font-size:13px">数据存在哪</b>' +
+      '<p style="font-size:12.5px;color:var(--muted);margin-top:6px">行程、地点、预算都存在你自己的浏览器里，不需要注册。清浏览器数据会一起删掉，重要行程记得导出备份。</p>' +
       '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">' +
       '<a class="btn btn--ghost btn--sm" href="privacy.html">隐私说明</a>' +
       '<a class="btn btn--ghost btn--sm" href="terms.html">使用说明</a>' +
@@ -917,8 +917,8 @@
 
     ctx.fillStyle = DIM;
     ctx.font = mono(400, 16);
-    ctx.fillText('数字由地点时长与票价自动累加', P, H - 40);
-    var note = 'xingji · 没有接地图与票务接口';
+    ctx.fillText('数字按地点时长与票价累加', P, H - 40);
+    var note = '行迹 · 票价与时长为估算';
     ctx.fillText(note, W - P - ctx.measureText(note).width, H - 40);
   }
 
@@ -928,7 +928,7 @@
     if (!host || !plan) return;
     var text = E.textPlan(plan);
     if (tab === 'img') {
-      host.innerHTML = '<h3>2:3 长图</h3><p>900×1350，直接存下来发群。点位多的时候每张最多画 8 段。</p>' +
+      host.innerHTML = '<h3>2:3 长图</h3><p>900×1350，存下来直接发群。地点多的时候，一张图最多排 8 段。</p>' +
         '<button class="btn btn--primary btn--sm" data-act="dl-png">下载 PNG</button>' +
         '<p class="mono-sm">在本地生成，不经过服务器。</p>';
     } else if (tab === 'txt') {
@@ -936,7 +936,7 @@
         '<button class="btn btn--primary btn--sm" data-act="copy-text">复制全文</button>' +
         '<pre class="code" style="margin-top:10px">' + esc(text) + '</pre>';
     } else if (tab === 'ics') {
-      host.innerHTML = '<h3>日历文件</h3><p>.ics 导进手机日历，每个点位一个事件，时间是排好的。</p>' +
+      host.innerHTML = '<h3>日历文件</h3><p>.ics 导进手机日历，每个地点一个事件，时间是排好的。</p>' +
         '<button class="btn btn--primary btn--sm" data-act="dl-ics">下载 .ics</button>' +
         '<pre class="code" style="margin-top:10px">' + esc(E.ics(plan).split('\r\n').slice(0, 14).join('\n')) + '\n…</pre>';
     } else {
@@ -981,12 +981,12 @@
       '<p>' + esc(plan.summary || '') + ' · AI 规划 · ' + (plan.days || []).length + ' 天 · ' + plan.people + ' 人 · 人均 ¥' + plan.per + '</p></div>' +
       '<div class="pagehead__acts">' +
         '<button class="btn btn--ghost btn--sm" type="button" data-act="print">打印</button>' +
-        '<a class="btn btn--ghost btn--sm" href="#/trips">我的行程</a>' +
+        '<a class="btn btn--ghost btn--sm" href="#/trips">已保存</a>' +
         '<button class="btn btn--primary btn--sm" type="button" data-act="del-trip" data-id="' + esc(t.id) + '">删除</button>' +
       '</div></header>' +
       '<section class="card ai__checks"><h3>出发前的检查</h3><ul class="checks">' + checks + '</ul></section>' +
       '<section class="ai__days">' + days + '</section>' +
-      '<p class="tip">这份行程由 AI 规划生成，点位来自公开数据与检索结果。要改时间、换点位，用「挑地点」重新排一份也行。</p>';
+      '<p class="tip">这份行程是 AI 按公开资料排的。要改时间、换地点，用「地点」重新排一份也行。</p>';
   }
 
 var lastRoute = '';
@@ -1096,7 +1096,7 @@ var lastRoute = '';
       snapshot();
       var on = S.toggle(id);
       add.setAttribute('aria-pressed', on ? 'true' : 'false');
-      toast(on ? '已加进计划' : '已移出计划', true);
+      toast(on ? '已加入行程' : '已从行程移除', true);
       var plan = S.plan();
       chrome(plan);
       var chosen = document.querySelector('.bar-actions b');
@@ -1146,7 +1146,7 @@ var lastRoute = '';
       if (DRAFT && DRAFT.order) S.setOrder(DRAFT.order);
       draftDrop();
       render();
-      toast('已应用 ' + n + ' 处改动', true);
+      toast('已应用调整 ' + n + ' 处调整', true);
       return;
     }
     if (what === 'draft-drop') {
@@ -1154,22 +1154,22 @@ var lastRoute = '';
       var dn = draftCount();
       draftDrop();
       render();
-      toast('已放弃 ' + dn + ' 处改动');
+      toast('已放弃调整 ' + dn + ' 处调整');
       return;
     }
     if (what === 'undo') {
       if (undoSnap) { applySnapshot(undoSnap); undoSnap = null; toast('已撤销'); render(); }
     } else if (what === 'clear') {
-      if (!S.picks().length) { toast('计划本来就是空的'); return; }
-      snapshot(); S.clearPicks(); toast('已清空，可以重新挑', true); go('#/plan'); render();
+      if (!S.picks().length) { toast('行程里还没有地点'); return; }
+      snapshot(); S.clearPicks(); toast('已清空', true); go('#/plan'); render();
     } else if (what === 'area-all') {
       snapshot();
       S.addMany(allPlaces().filter(function (p) { return p.area === v; }).map(function (p) { return p.id; }));
-      toast('这一片都加进来了', true); render();
+      toast('这一片的地点在行程里了', true); render();
     } else if (what === 'share') {
-      if (draftOn()) { toast('先把预览中的改动「应用」或「放弃」，再分享'); return; }
+      if (draftOn()) { toast('先把预览中的调整「应用」或「放弃」，再分享'); return; }
       var url = S.shareUrl();
-      if (!url) { toast('还没有点位可以分享'); return; }
+      if (!url) { toast('还没有地点可以分享'); return; }
       if (navigator.clipboard) {
         navigator.clipboard.writeText(url).then(function () { toast('只读链接已复制'); }, function () { toast('复制失败，去导出页手动复制'); });
       } else {
@@ -1208,7 +1208,7 @@ var lastRoute = '';
       if (!SHARE) return;
       S.adoptShare(SHARE);
       SHARE = null;
-      toast('已复制到你自己的工作台');
+      toast('已复制到你的行程里');
       go('#/trip'); render();
     } else if (what === 'reset') {
       if (!window.confirm('清空全部行程和地点？建议先导出备份。')) return;
@@ -1216,7 +1216,7 @@ var lastRoute = '';
     } else if (what === 'new-place') {
       go('#/place/new' + (v ? '?a=' + v : ''));
     } else if (what === 'del-place') {
-      if (!window.confirm('删除这个地点？用到它的行程会一起移除。')) return;
+      if (!window.confirm('删除地点？用到它的行程会一起移除。')) return;
       snapshot(); S.removePlace(v); toast('已删除', true); go('#/plan'); render();
     } else if (what === 'edit-row') {
       editingRow = v || '';
@@ -1226,7 +1226,7 @@ var lastRoute = '';
     } else if (what === 'down') {
       stageMove(v, 1);
     } else if (what === 'reset-row') {
-      snapshot(); S.clearOverride(v); toast('已恢复默认', true); render();
+      snapshot(); S.clearOverride(v); toast('已恢复', true); render();
     } else if (what === 'export-json') {
       var blob = new Blob([S.exportJSON()], { type: 'application/json;charset=utf-8' });
       var a = document.createElement('a');
@@ -1298,7 +1298,7 @@ var lastRoute = '';
       };
       var id = (params().name === 'place' && params().arg !== 'new') ? params().arg : '';
       if (id && S.place(id)) { S.updatePlace(id, data); toast('已保存'); go('#/area/' + f.area.value); }
-      else { var p = S.addPlace(data); toast('已加进计划'); go('#/area/' + p.area); }
+      else { var p = S.addPlace(data); toast('已加入行程'); go('#/area/' + p.area); }
       render();
     } else if (e.target.id === 'newTripForm') {
       e.preventDefault();

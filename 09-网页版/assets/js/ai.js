@@ -102,7 +102,7 @@
     '<header class="pagehead">' +
       '<div class="pagehead__t">' +
         '<h1>AI 规划</h1>' +
-        '<p>一句话说清去哪、想干什么。服务端去查真实地点、真实车程和天气预报，再按你的偏好排成几天。</p>' +
+        '<p>说清去哪、几天、几个人。行迹去查真实地点、车程和天气，按你的偏好排出每天的时间表。</p>' +
       '</div>' +
     '</header>' +
     '<div class="ai" id="ai">' +
@@ -117,12 +117,12 @@
         chipsHTML({ days: '', people: '', budget: '', date: iso }) +
         '<div class="ai__act">' +
           '<button class="btn btn--primary" id="aiGo" type="button">开始规划</button>' +
-          '<button class="btn btn--ghost" id="aiSample" type="button">填个例子</button>' +
+          '<button class="btn btn--ghost" id="aiSample" type="button">示例</button>' +
           '<span class="mono-sm ai__hint" id="aiHint"></span>' +
         '</div>' +
       '</section>' +
       '<section class="card ai__logbox" id="aiLogBox" hidden>' +
-        '<div class="ai__loghead"><b>规划过程</b><span class="mono-sm" id="aiMs"></span></div>' +
+        '<div class="ai__loghead"><b>进度</b><span class="mono-sm" id="aiMs"></span></div>' +
         '<ol class="ai__log" id="aiLog"></ol>' +
       '</section>' +
       '<section id="aiResult" hidden></section>' +
@@ -155,7 +155,7 @@
   async function run() {
     if (RUN.busy) return;
     var brief = ($('#aiBrief') && $('#aiBrief').value || '').trim();
-    if (!brief) { toast('先写一句这次想怎么玩'); $('#aiBrief').focus(); return; }
+    if (!brief) { toast('先说说这次想怎么玩'); $('#aiBrief').focus(); return; }
     var chips = {
       days: +($('#aiDays').value || 0) || 0,
       people: +($('#aiPeople').value || 0) || 2,
@@ -165,11 +165,11 @@
     };
     if (!navigator.onLine) {
       enqueue(brief, chips);
-      logLine('当前没有网络，已把这句需求排进队列', 'bad');
+      logLine('现在没有网络，这句已排队，联网后自动开始', 'bad');
       return;
     }
     RUN.busy = true; RUN.t0 = Date.now(); RUN.plan = null;
-    $('#aiGo').disabled = true; $('#aiGo').textContent = '规划中…';
+    $('#aiGo').disabled = true; $('#aiGo').textContent = '正在排…';
     $('#aiLogBox').hidden = false;
     $('#aiLog').innerHTML = '';
     $('#aiResult').hidden = true;
@@ -179,7 +179,7 @@
       if (location.protocol === 'file:') {
         var h = await probe();
         logLine(h.why, 'bad');
-        throw new Error('没有后端');
+        throw new Error('连不上服务');
       }
       var res = await fetch('api/plan', {
         method: 'POST',
@@ -207,16 +207,19 @@
           try { ev = JSON.parse(line.slice(5).trim()); } catch (e) { continue; }
           if (ev.type === 'log') logLine(ev.text, null, ev.t);
           else if (ev.type === 'done') result = ev.result || ev.data;
-          else if (ev.type === 'error') throw new Error(ev.message || ev.error || '规划失败');
+          else if (ev.type === 'error') throw new Error(ev.message || ev.error || '没能排出来');
         }
       }
       if (!result) throw new Error('没有拿到结果');
       RUN.plan = result;
-      logLine('完成：' + (result.days || []).length + ' 天，人均 ¥' + result.per);
+      var __n = (result.days || []).reduce(function (a, d) {
+        return a + (d.rows || []).filter(function (r) { return r.type === 'spot'; }).length;
+      }, 0);
+      logLine('好了：' + (result.days || []).length + ' 天，' + __n + ' 个地点，人均 ¥' + result.per);
       renderResult(result);
     } catch (e) {
       logLine('失败：' + e.message, 'bad');
-      if (/Failed to fetch|NetworkError|network|没有后端/.test(String(e.message))) {
+      if (/Failed to fetch|NetworkError|network|连不上服务/.test(String(e.message))) {
         enqueue(brief, chips);
       } else {
         toast(e.message);
@@ -224,7 +227,7 @@
     } finally {
       RUN.busy = false;
       $('#aiGo').disabled = false;
-      $('#aiGo').textContent = '再规划一版';
+      $('#aiGo').textContent = '换一版';
       $('#aiMs').textContent = ((Date.now() - RUN.t0) / 1000).toFixed(1) + 's';
     }
   }
@@ -251,7 +254,7 @@
         }
         var ev = r.evidenceUrl
           ? '<a class="airow__src" href="' + esc(r.evidenceUrl) + '" target="_blank" rel="noopener">来源 · ' + esc(r.evidenceTitle || '检索') + '</a>'
-          : '<span class="airow__src airow__src--none">' + (r.estimate ? '按均价估算' : (r.amap ? '高德地图' : '内置数据')) + '</span>';
+          : '<span class="airow__src airow__src--none">' + (r.estimate ? '按均价估算' : '') + '</span>';
         return '<li class="airow">' +
           '<span class="airow__t">' + esc(r.t) + '</span>' +
           '<span class="airow__n"><b' + (r.wet ? ' class="wet"' : '') + '>' + esc(r.name) + '</b>' +
@@ -287,20 +290,19 @@
             (plan.budget ? ' · 预算 ¥' + plan.budget : '') + '</span></div>' +
         '</div>' +
         '<div class="aires__actions">' +
-          '<button class="btn btn--primary" type="button" id="aiSave">存进我的行程</button>' +
-          '<a class="btn btn--ghost" href="#/trips">我的行程</a>' +
+          '<button class="btn btn--primary" type="button" id="aiSave">保存这份行程</button>' +
+          '<a class="btn btn--ghost" href="#/trips">已保存</a>' +
           '<button class="btn btn--ghost" type="button" id="aiAgain">换一版</button>' +
         '</div>' +
       '</section>' +
       '<div class="ai__split">' +
         '<section class="card ai__map"><div id="aiMap" class="ai__mapbox"></div>' +
-          '<p class="mono-sm ai__mapnote">地图 © 高德地图 · 车程 高德 / OSRM · 检索 Bing · 点开卡片看每个点位的来源</p></section>' +
+          '<p class="mono-sm ai__mapnote">地图 © 高德地图 · 点开卡片可看来源</p></section>' +
         '<section class="card ai__checks"><h3>出发前的检查</h3><ul class="checks">' + checks + '</ul>' +
           '<p class="mono-sm ai__meta">' + [
             meta.ms ? (meta.ms / 1000).toFixed(1) + 's' : '',
-            meta.candidates ? '候选 ' + meta.candidates : '',
-            meta.llm ? '语言模型 ' + meta.llm : '规则排程（未配模型）',
-            meta.amap ? '高德地图' : 'OSM / OSRM',
+            meta.candidates ? meta.candidates + ' 个地点' : '',
+            meta.amap ? '高德地图' : 'OSM',
           ].filter(Boolean).join(' · ') + '</p></section>' +
       '</div>' +
       '<section class="ai__days">' + days + '</section>' +
@@ -321,8 +323,8 @@
         (plan.budget ? ' · 预算 ¥' + plan.budget : '') + '</span>' +
         '<span class="aiconfirm__d">' + esc(dayLine) + ' · 共 ' + spotCount + ' 个点位</span>' +
         '<span class="aiconfirm__acts">' +
-        '<button class="btn btn--primary btn--sm" type="button" id="aiDoSave">确认保存</button>' +
-        '<button class="btn btn--ghost btn--sm" type="button" id="aiCancelSave">再改改</button>' +
+        '<button class="btn btn--primary btn--sm" type="button" id="aiDoSave">保存这份行程</button>' +
+        '<button class="btn btn--ghost btn--sm" type="button" id="aiCancelSave">再看看</button>' +
         '</span>';
       host2.parentNode.insertBefore(box, host2.nextSibling);
       document.getElementById('aiDoSave').addEventListener('click', function () {
@@ -398,13 +400,13 @@
       var hint = document.getElementById('aiHint');
       if (!hint) return;
       if (s.up) {
-        hint.textContent = '服务在线 · ' + (s.providers.amap ? '高德地图' : 'OSM') +
+        hint.textContent = '' + (s.providers.amap ? '高德地图' : 'OSM') +
           ' · ' + (s.providers.weather ? '中央气象台' : '天气') + ' · 约 5 秒出结果';
       } else {
         hint.textContent = s.why;
         hint.classList.add('ai__hint--bad');
         var go = document.getElementById('aiGo');
-        if (go) { go.disabled = false; go.textContent = '尝试规划'; }
+        if (go) { go.disabled = false; go.textContent = '开始规划'; }
       }
     });
     $('#aiGo').addEventListener('click', run);

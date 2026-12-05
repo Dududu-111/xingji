@@ -124,7 +124,7 @@ const server = http.createServer(async (req, res) => {
       };
       try {
         const result = await plan(brief, chips, log);
-        log('生成完毕，用时 ' + ((Date.now() - t0) / 1000).toFixed(1) + ' 秒');
+        log('排好了，用时 ' + ((Date.now() - t0) / 1000).toFixed(1) + ' 秒');
         res.write('data: ' + JSON.stringify({ type: 'done', result }) + '\n\n');
       } catch (e) {
         res.write('data: ' + JSON.stringify({ type: 'error', message: e.message, code: e.code || null }) + '\n\n');

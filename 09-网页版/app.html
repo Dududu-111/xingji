@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>工作台 · 行迹</title>
-<meta name="description" content="行迹工作台：挑地点、排时间、算钱、查末班车。可离线，数据存本地。">
+<title>行程 · 行迹</title>
+<meta name="description" content="行迹：挑地点、排时间、算花费、查末班车。可离线，数据存在本机。">
 <meta name="theme-color" content="#F6F7F7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#101314" media="(prefers-color-scheme: dark)">
 <style>/* finesse · register=brand+product · A=neutral-white+signal-green · B=condensed-display/neutral-body · C=split-hero+time-board · D=CSS-keyframes+IO · E=timetable/tear-ticket · SOUL=7 SPECTACLE=6 DENSITY=6 */</style>
@@ -20,12 +20,12 @@
 <a class="skip" href="#view">跳到主要内容</a>
 
 <div class="shell">
-  <aside class="side" aria-label="工作台导航">
+  <aside class="side" aria-label="主导航">
     <a class="side__brand" href="index.html">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
         <path d="M2.5 18h5.2L12 6.6h9.5"/><circle cx="3.4" cy="18" r="1.9" fill="currentColor" stroke="none"/><circle cx="20.6" cy="6.6" r="1.9" fill="currentColor" stroke="none"/>
       </svg>
-      <b>行迹</b><span>工作台</span>
+      <b>行迹</b><span>汕大周边</span>
     </a>
 
     <nav class="side__nav" aria-label="主要">
@@ -35,19 +35,19 @@
       </a>
       <a class="side__link" href="#/plan" data-nav="plan">
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10 17s5.5-4.6 5.5-9A5.5 5.5 0 0 0 4.5 8c0 4.4 5.5 9 5.5 9Z"/><circle cx="10" cy="8" r="1.9"/></svg>
-        挑地点<span id="sideCount" style="margin-left:auto;font-family:var(--font-mono);font-size:10px;color:var(--muted)"></span>
+        地点<span id="sideCount" style="margin-left:auto;font-family:var(--font-mono);font-size:10px;color:var(--muted)"></span>
       </a>
       <a class="side__link" href="#/trip" data-nav="trip">
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12" rx="1.5"/><path d="M3 8.5h14M7 3v3M13 3v3"/></svg>
-        看行程
+        行程
       </a>
       <a class="side__link" href="#/trips" data-nav="trips">
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 5.5h9M4 10h9M4 14.5h6"/><path d="M15.5 12.5l2 2-2 2"/></svg>
-        我的行程
+        已保存
       </a>
       <a class="side__link" href="#/me" data-nav="me">
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10" cy="7" r="3"/><path d="M4 16.5c.8-3 3-4.5 6-4.5s5.2 1.5 6 4.5"/></svg>
-        我的
+        设置
       </a>
     </nav>
 
@@ -78,9 +78,9 @@
       </a>
       <nav class="topbar__nav" aria-label="主要">
         <a href="#/ai" data-nav="ai">AI 规划</a>
-        <a href="#/plan" data-nav="plan">挑地点</a>
+        <a href="#/plan" data-nav="plan">地点</a>
         <a href="#/trip" data-nav="trip">行程</a>
-        <a href="#/trips" data-nav="trips">我的</a>
+        <a href="#/trips" data-nav="trips">设置</a>
       </nav>
     </header>
     <main class="main" id="view" tabindex="-1"></main>

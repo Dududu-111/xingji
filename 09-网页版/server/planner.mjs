@@ -18,6 +18,8 @@ import * as amap from './providers/amap.mjs';
 import { chatJSON, chat, llmReady } from './providers/llm.mjs';
 import { CONFIG } from './config.mjs';
 
+const debug = (m) => { if (process.env.XJ_DEBUG) console.error('[planner]', String(m)); };
+
 const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 const PREF_WORDS = {
   海边: ['海', '湾', '沙滩', '岛', '灯塔'],
@@ -150,8 +152,8 @@ async function recall(brief, log) {
           if (center && haversine(center, p) > 45) continue;
           push({ ...p, dur: 60, cost: 0, indoor: /馆|博物|祠|寺/.test(p.name + p.tag) });
         }
-        log(`高德 POI「${kw}」+${list.length}`);
-      } catch (e) { log('高德 POI 失败：' + e.message); }
+        debug(`高德 POI「${kw}」+${list.length}`);
+      } catch (e) { debug('高德 POI 失败：' + e.message); }
     }
     // 吃饭的地方单独找，标成 food，否则一天里没有正餐
     for (const kw of ['美食', '海鲜']) {
@@ -164,8 +166,8 @@ async function recall(brief, log) {
           if (/肯德基|麦当劳|汉堡王|必胜客|星巴克|瑞幸|华莱士|便利店|小吃店\(/.test(p.name)) continue;
           push({ ...p, dur: 60, cost: 60, food: true, indoor: true, tag: p.tag || '餐厅', why: '高德地图上的「' + kw + '」商户' });
         }
-        log(`高德餐饮「${kw}」+${list.length}`);
-      } catch (e) { log('高德餐饮失败：' + e.message); }
+        debug(`高德餐饮「${kw}」+${list.length}`);
+      } catch (e) { debug('高德餐饮失败：' + e.message); }
     }
   }
 
@@ -212,7 +214,7 @@ async function enrich(candidates, log) {
       }
     } catch (e) { /* 单点失败不影响整体 */ }
   }));
-  log('给 ' + picked.length + ' 个候选补了检索摘要（成功 ' + ok + ' 条）');
+  log('核对了 ' + picked.length + ' 个地点的门票与开放时间');
   return candidates;
 }
 
@@ -436,7 +438,7 @@ async function explain(brief, days, log) {
       days.forEach((d, k) => { d.theme = (data.days && data.days[k]) || dayTheme(brief, d); });
       return data.summary || '';
     }
-  } catch (e) { log('模型写理由失败，改用检索原话：' + e.message); }
+  } catch (e) { debug('模型写理由失败：' + e.message); }
   days.forEach((d) => { d.theme = dayTheme(brief, d); });
   return null;
 }
@@ -447,7 +449,7 @@ export async function plan(briefText, chips, onLog = () => {}) {
   const log = (m) => onLog(String(m));
   const t0 = Date.now();
   const brief = await parseBrief(briefText, chips);
-  log(`读懂需求：${brief.destination || '（没说去哪）'} · ${brief.days} 天 · ${brief.people} 人 · ${brief.pace}` +
+  log(`看懂需求：${brief.destination || '（没说去哪）'} · ${brief.days} 天 · ${brief.people} 人 · ${brief.pace}` +
     (brief.interests.length ? ' · 偏好 ' + brief.interests.join('/') : '') +
     (brief.mustSee && brief.mustSee.length ? ' · 必去 ' + brief.mustSee.join('、') : ''));
 
@@ -459,8 +461,8 @@ export async function plan(briefText, chips, onLog = () => {}) {
 
   const weather = await forecastFor(brief.destination).catch(() => ({ days: [], source: null }));
   log(weather.days.length
-    ? `天气：${weather.source}，拿到 ${weather.days.length} 天预报`
-    : '天气：没有这个目的地的预报，排期按晴天处理');
+    ? `查了天气预报，未来 ${weather.days.length} 天`
+    : '没查到这个地方的天气，先按晴天排');
 
   const metas = Array.from({ length: brief.days }, (_, i) => {
     const iso = addDays(brief.date, i);
@@ -469,7 +471,7 @@ export async function plan(briefText, chips, onLog = () => {}) {
     return m;
   });
   const rainDays = metas.filter((m) => m.weather && m.weather.kind === 'rain').length;
-  if (rainDays) log(`其中 ${rainDays} 天有雨，室外点位会往后排、室内点位往前排`);
+  if (rainDays) log(`${rainDays} 天有雨，室外的地点往后放`);
 
   let cands = await recall(brief, log);
   cands = await enrich(cands, log);
@@ -502,10 +504,10 @@ export async function plan(briefText, chips, onLog = () => {}) {
   }));
   const kmOf = (list) => list.reduce((t, p) => t + (p.fromKm || 0), 0);
   const saved = Math.round((kmOf(greedy) - kmOf(route)) * 10) / 10;
-  log('选出 ' + sights.length + ' 个景点，最近邻 + 2-opt 串成一条路径' +
+  log('选出 ' + sights.length + ' 个地点，按路程排成一条线' +
     (saved > 0.2 ? '（少绕 ' + saved + ' 公里）' : '') +
-    (pinnedNames.length ? '，' + pinnedNames.length + ' 个锁定点保持不动' : '') +
-    '，再切成 ' + brief.days + ' 天');
+    (pinnedNames.length ? '；' + pinnedNames.join('、') + ' 按你指定的时间排' : '') +
+    '，分到 ' + brief.days + ' 天');
 
   const usedMeals = new Set();
   const dayPlans = [];
@@ -526,7 +528,7 @@ export async function plan(briefText, chips, onLog = () => {}) {
     const dp = await scheduleDay({ meta: metas[d], sights: chunk, meal, brief, origin });
     if (dp) {
       dayPlans.push(dp);
-      log(`D${dayPlans.length} 排完：${dp.rows.filter((r) => r.type === 'spot').length} 个点位，${hhmm(dp.endMin)} 收工`);
+      log(`第 ${dayPlans.length} 天：${dp.rows.filter((r) => r.type === 'spot').length} 个地点，${hhmm(dp.endMin)} 收工`);
     }
   }
 
@@ -558,7 +560,7 @@ export async function plan(briefText, chips, onLog = () => {}) {
       if (t != null) last.rows.splice(t, 1);
       per = costPer(dayPlans);
     }
-    if (trimmed.length) log('超预算，已砍掉：' + trimmed.join('、'));
+    if (trimmed.length) log('超预算，去掉了：' + trimmed.join('、'));
   }
 
   const summary = await explain(brief, dayPlans, log);
@@ -572,32 +574,32 @@ export async function plan(briefText, chips, onLog = () => {}) {
     {
       id: 'weather', label: '天气', ok: !dayPlans.some((d) => d.rainHits),
       detail: dayPlans.some((d) => d.rainHits)
-        ? dayPlans.filter((d) => d.rainHits).map((d) => 'D' + (dayPlans.indexOf(d) + 1) + ' 有 ' + d.rainHits + ' 个室外点').join('、')
-        : (weather.days.length ? '排期内没有雨天撞上室外点位' : '没有天气预报数据'),
+        ? dayPlans.filter((d) => d.rainHits).map((d) => '第 ' + (dayPlans.indexOf(d) + 1) + ' 天有雨，' + d.rainHits + ' 个室外地点').join('；') + '，可以换成室内的'
+        : (weather.days.length ? '这几天没有雨' : '暂时没有天气预报'),
     },
     budget
       ? {
           id: 'budget', label: '预算', ok: per <= budget,
-          detail: `人均 ${money(per)}，预算 ${money(budget)}，` + (per <= budget ? '余 ' + money(budget - per) : '超 ' + money(per - budget)),
+          detail: `人均 ${money(per)}，预算 ${money(budget)}，` + (per <= budget ? '还剩 ' + money(budget - per) : '超了 ' + money(per - budget)),
         }
       : {
           id: 'budget', label: '预算', ok: true,
-          detail: `没设预算。这份人均 ${money(per)}，其中交通 ${money(transit)}、门票 ${money(ticket)}、吃饭 ${money(mealsCost)}。`,
+          detail: `没设预算。这份人均 ${money(per)}：车费 ${money(transit)}、门票 ${money(ticket)}、吃饭 ${money(mealsCost)}。`,
         },
     {
       id: 'meal', label: '正餐', ok: dayPlans.every((d) => d.rows.some((r) => r.type === 'spot' && r.food && !r.estimate)),
       detail: dayPlans.every((d) => d.rows.some((r) => r.type === 'spot' && r.food && !r.estimate))
-        ? '每天都有具体的饭点' : '有几天只是「就近吃」的估算，出发前最好订一下',
+        ? '每天都有具体的吃饭地点' : '有几天只是估的饭钱，出发前最好订一下',
     },
     {
       id: 'clock', label: '收工时间', ok: dayPlans.every((d) => d.endMin <= 21 * 60 + 30),
       detail: dayPlans.every((d) => d.endMin <= 21 * 60 + 30)
-        ? '每天 21:30 前回到出发地'
-        : dayPlans.map((d) => 'D' + (dayPlans.indexOf(d) + 1) + ' 到 ' + hhmm(d.endMin)).join('、'),
+        ? '最晚 ' + hhmm(Math.max(...dayPlans.map((d) => d.endMin))) + ' 结束'
+        : dayPlans.map((d) => '第 ' + (dayPlans.indexOf(d) + 1) + ' 天到 ' + hhmm(d.endMin)).join('；'),
     },
     {
       id: 'route', label: '路上时间', ok: dayPlans.every((d) => d.rows.filter((r) => r.type === 'transit').reduce((s, r) => s + r.min, 0) < 240),
-      detail: dayPlans.map((d) => 'D' + (dayPlans.indexOf(d) + 1) + ' 车上 ' + d.rows.filter((r) => r.type === 'transit').reduce((s, r) => s + r.min, 0) + ' 分钟').join(' · '),
+      detail: dayPlans.map((d) => '第 ' + (dayPlans.indexOf(d) + 1) + ' 天在车上 ' + d.rows.filter((r) => r.type === 'transit').reduce((s, r) => s + r.min, 0) + ' 分钟').join(' · '),
     },
   ];
 
