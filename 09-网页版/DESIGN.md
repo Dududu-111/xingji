@@ -222,3 +222,31 @@ v4 是「能看的官网 + 能点的壳」；v5 把壳补成真能用的东西�
 - **不用感叹号、不用「！」，不堆四字词**。
 
 改动位置：`index.html`（导航、hero、四格数字、五个小节、页脚）、`terms.html`（整页改写成「关于行迹」）、`assets/js/app.js`（编辑条、分享开关、导出、备份的说明）、`assets/js/ai.js`（状态行、页脚注、示例提示）。
+
+
+## v7.2：官网结构按主流产品页重排
+
+写文案前先看了 11 个产品的官网（取 2026 年线上版本）：Linear、Notion、Figma、Stripe、Vercel、Cal.com、Superhuman、Framer、Miro、Wanderlog、TripIt。记录它们的首屏与分节写法：
+
+| 站点 | 首屏标题 | 首屏副文 | 分节写法 |
+|---|---|---|---|
+| Linear | The system for product development | Purpose-built for planning and building products. | 能力分四段：Intake / Planning / AI / Ship |
+| Notion | A shared brain for your team and agents. | Notion turns your team's knowledge into the context your AI is missing. | 场景分节：All your context, in one place. |
+| Figma | Build with the full-stack creative canvas | （直接列 What you can do） | What you can do in Figma |
+| Stripe | Financial infrastructure for global growth. | （数字与客户做证明） | Flexible solutions for every business model. |
+| Vercel | Agentic Infrastructure | The autonomous stack for every app and agent. | Build / Ship / Host 三段 |
+| Cal.com | Where people find the time to meet. | Making time for millions of people every month. | 场景 + 功能卡 |
+| Superhuman | Superpowers, everywhere you work | AI 套件一句话 | Mail, Docs, and AI that works in every app |
+| Framer | Framer is the pro website builder with a world-class design agent | Build your website with agents… | Start with the agent / Refine on the canvas |
+| Miro | Human collaboration at the speed of AI | Speed up product development from ideation to launch. | Turn research into shared direction |
+| Wanderlog | One app for all your travel planning needs | （评价与功能） | Features to replace all your other tools |
+| TripIt | Organize your travel itinerary automatically | You handle the booking, TripIt builds your itinerary | 三条能力 + 常见问题 |
+
+归纳出的四条：
+
+1. **首屏只说「这是什么 + 给谁用」**，不解释数据来源，不讲设计理念。中文对应：「把一次出行，排成一份行程。」
+2. **能力用动词短句**，一段一个能力，标题 6–10 字，正文 1–2 句。
+3. **结构固定**：首屏 → 能力 → 示例/产品截图 → 覆盖范围 → 常见问题 → 行动号召 → 页脚。数据来源只在 FAQ 里出现一次。
+4. **CTA 只有两个**：开始用、看示例。
+
+据此重写 `index.html`：删掉原来的「它负责排，你负责定」「先算时间，再谈风景」「改动记录」三个说理段，换成「能做什么 / 排出来什么样 / 试用 / 覆盖范围 / 常见问题」；首屏副文改成直述功能；四格数字带改成两行短句；新增 FAQ 五问；页脚改成 产品 / 内容 / 关于 三栏。

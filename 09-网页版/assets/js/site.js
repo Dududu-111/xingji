@@ -184,19 +184,6 @@
     document.getElementById('areaList').innerHTML = html;
   }
 
-  /* ---------- 决策时间线 ---------- */
-  function renderDecisions() {
-    var html = '';
-    D.EVENTS.forEach(function (ev) {
-      html += '<div class="tl__item">' +
-        '<div class="tl__time">' + esc(ev.time) + '</div>' +
-        '<div class="tl__what">' + esc(ev.kind) + ' · ' + esc(ev.target) + '</div>' +
-        '<div class="tl__why">' + esc(ev.why) + '<br><b>' + esc(ev.delta) + '</b></div>' +
-        '</div>';
-    });
-    document.getElementById('decisionList').innerHTML = html;
-  }
-
   /* ---------- 导航与入场 ---------- */
   function initNav() {
     var nav = document.getElementById('nav');
@@ -252,7 +239,6 @@
     refreshDemo();
     renderRoutes();
     renderAreas();
-    renderDecisions();
     initNav();
     initReveal();
 
