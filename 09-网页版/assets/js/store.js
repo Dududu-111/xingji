@@ -454,10 +454,7 @@ XJ.STORE = (function () {
       // 分享数据是别人给的：字段类型、长度、id 形状都要过一遍再相信
       var clean = function (v, n) { return String(v == null ? '' : v).replace(/[<>\u0000-\u001f]/g, '').slice(0, n); };
       var num = function (v, lo, hi, d) { var x = Number(v); return isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
-      var picks = Array.isArray(data.picks) ? data.picks.filter(function (id) {
-        return /^[A-Za-z0-9_-]{1,24}$/.test(String(id)) && !!place(id);
-      }).slice(0, 40) : [];
-      if (!picks.length) return { broken: true };
+      // 先收下对方带来的自定义地点，再过滤 picks：否则自定义 id 在这一步就被扔掉
       var custom = {};
       Object.keys(data.custom || {}).forEach(function (k) {
         if (!/^[A-Za-z0-9_-]{1,24}$/.test(k)) return;
@@ -471,6 +468,11 @@ XJ.STORE = (function () {
           indoor: !!c.indoor, food: !!c.food,
         };
       });
+      var picks = Array.isArray(data.picks) ? data.picks.filter(function (id) {
+        var key = String(id);
+        return /^[A-Za-z0-9_-]{1,24}$/.test(key) && (!!custom[key] || !!place(key));
+      }).slice(0, 40) : [];
+      if (!picks.length) return { broken: true };
       var ov = {};
       Object.keys(data.overrides || {}).forEach(function (k) {
         if (picks.indexOf(k) < 0) return;

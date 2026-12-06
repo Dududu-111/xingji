@@ -1,5 +1,5 @@
 /* 行迹 · 离线缓存：先把壳装进缓存，之后网络优先、失败回缓存 */
-var CACHE = 'xingji-v8-1';
+var CACHE = 'xingji-v8-5';
 var ASSETS = [
   './',
   'index.html',
@@ -46,6 +46,8 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET') return;
   var url = new URL(req.url);
   if (url.origin !== location.origin) return;
+  // 接口响应不落盘：里面有搜索词、城市、行程摘要
+  if (url.pathname.indexOf('/api/') === 0) return;
 
   e.respondWith(
     fetch(req).then(function (res) {

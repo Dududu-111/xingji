@@ -456,12 +456,17 @@
 
     var days = plan.days.map(function (d, i) {
       var spots = d.rows.filter(function (r) { return r.type === 'spot'; }).length;
+      // 只读链接没有「打开当天」的入口，所以把地点名直接列出来，否则收件人只看得到汇总
+      var names = d.rows.filter(function (r) { return r.type === 'spot'; }).map(function (r) { return r.name; });
+      var nameLine = readOnly && names.length
+        ? '<span class="drow__names">' + esc(names.slice(0, 3).join('、')) + (names.length > 3 ? ' 等 ' + names.length + ' 个' : '') + '</span>'
+        : '';
       var tag = readOnly ? 'div' : 'a';
       var hrefAttr = readOnly ? '' : ' href="#/day/' + d.id + '"';
       return '<' + tag + ' class="drow' + (readOnly ? ' drow--ro' : '') + '"' + hrefAttr + '>' +
         '<span class="drow__d">D' + (i + 1) + '</span>' +
         '<span class="drow__b"><b>' + esc(d.name) + '</b><span>' + esc(d.date) + ' ' + esc(d.week) + ' · ' +
-        (d.rows.length ? esc(d.rows[0].t) : '--:--') + ' 出发 · ' + spots + ' 个地点' + (d.stay ? ' · 岛上过夜' : '') + '</span></span>' +
+        (d.rows.length ? esc(d.rows[0].t) : '--:--') + ' 出发 · ' + spots + ' 个地点' + (d.stay ? ' · 岛上过夜' : '') + '</span>' + nameLine + '</span>' +
         (can.money ? '<span class="drow__m">' + money(d.cost + d.stay) + '<span>当天人均</span></span>' : '') +
         (readOnly ? '' : '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg>') +
         '</' + tag + '>';

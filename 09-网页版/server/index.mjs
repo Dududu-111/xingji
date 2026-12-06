@@ -178,11 +178,28 @@ function serveStatic(req, res, pathname) {
   });
 }
 
+/* 把内部异常翻译成用户能看懂、状态码也正确的响应 */
+function planError(e) {
+  const code = (e && e.code) || '';
+  if (code === 'NO_DESTINATION') return { status: 400, error: '没看出要去哪，补一句「南澳两天」这样的' };
+  if (code === 'NO_CANDIDATES') return { status: 400, error: '这一带没找到能排进日程的地点，换个说法试试' };
+  if (code === 'NO_SCHEDULE') return { status: 400, error: '这几个地点排不进一天，去掉一个再试' };
+  if (code === 'RATE') return { status: 429, error: '用得太频繁了，等一分钟再试' };
+  return { status: 500, error: '服务出了点问题，稍后再试' };
+}
+
 /* ---------------- 路由 ---------------- */
 const server = http.createServer(async (req, res) => {
   const t0 = Date.now();
-  const url = new URL(req.url, 'http://127.0.0.1');
-  const p = url.pathname;
+  // 畸形 URL（如 GET //[）会让 new URL 抛错；放在 try 外会变成未捕获异常，把进程打挂
+  let url, p;
+  try {
+    url = new URL(req.url, 'http://127.0.0.1');
+    p = url.pathname;
+  } catch (e) {
+    try { send(res, 400, { error: '请求格式不对' }); } catch (_) { /* 连接已断 */ }
+    return;
+  }
   const ip = clientIp(req);
 
   res.on('finish', () => {
@@ -202,12 +219,8 @@ const server = http.createServer(async (req, res) => {
 
   try {
     if (p === '/api/health' || p === '/healthz') {
-      return send(res, 200, {
-        ok: true,
-        uptime: Math.round((Date.now() - STARTED) / 1000),
-        providers: providerStatus(),
-        running,
-      });
+      // 不暴露“配了哪些外部服务”，也不假装上游健康：只回答“进程活着”
+      return send(res, 200, { ok: true }, 'application/json; charset=utf-8', { 'cache-control': 'no-store' });
     }
 
     if (p === '/api/search') {
@@ -245,8 +258,14 @@ const server = http.createServer(async (req, res) => {
 
       try {
         if (!stream) {
-          const result = await plan(brief, chips);
-          return send(res, 200, result);
+          try {
+            const result = await plan(brief, chips);
+            return send(res, 200, result);
+          } catch (e) {
+            const pe = planError(e);
+            console.error('plan', (e && e.code) || '-', e && e.message);
+            return send(res, pe.status, { error: pe.error });
+          }
         }
 
         res.writeHead(200, {
@@ -265,7 +284,11 @@ const server = http.createServer(async (req, res) => {
           log('排好了，用时 ' + ((Date.now() - pt0) / 1000).toFixed(1) + ' 秒');
           res.write('data: ' + JSON.stringify({ type: 'done', result }) + '\n\n');
         } catch (e) {
-          res.write('data: ' + JSON.stringify({ type: 'error', message: e.message, code: e.code || null }) + '\n\n');
+          const pe = planError(e);
+          console.error('plan', (e && e.code) || '-', e && e.message);
+          if (!res.destroyed) {
+            res.write('data: ' + JSON.stringify({ type: 'error', message: pe.error, code: (e && e.code) || null }) + '\n\n');
+          }
         }
         return res.end();
       } finally {
@@ -276,8 +299,9 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/')) return send(res, 404, { error: '没有这个接口' });
     return serveStatic(req, res, p);
   } catch (e) {
-    console.error('500', p, e && e.message);
-    return send(res, 500, { error: '服务出了点问题，稍后再试' });
+    const pe = planError(e);
+    console.error('handler', (e && e.code) || '-', e && e.message);
+    return send(res, pe.status, { error: pe.error });
   }
 });
 
@@ -299,5 +323,13 @@ function shutdown(sig) {
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 8000).unref();
 }
+process.on('unhandledRejection', (e) => {
+  // 走到这里说明某个 handler 漏了 try；记下来，进程继续服务
+  console.error('unhandledRejection', (e && e.stack) || e);
+});
+process.on('uncaughtException', (e) => {
+  console.error('uncaughtException', (e && e.stack) || e);
+});
+
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));

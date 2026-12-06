@@ -864,3 +864,5 @@ body.app {
 }
 
 .export__b .btn { align-self: flex-start; width: auto; }
+
+.drow__names { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; }

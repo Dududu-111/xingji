@@ -396,9 +396,23 @@ XJ.ENGINE = (function () {
 
   function ics(plan) {
     var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    // RFC 5545：反斜杠、分号、逗号要转义，换行写成反斜杠加 n，长行还要折；否则一条地点名就能破坏结构
+    var icsEsc = function (v) {
+      return String(v == null ? '' : v)
+        .replace(/[\\;,]/g, function (m) { return '\\' + m; })
+        .replace(/\r?\n/g, '\\n');
+    };
+    var fold = function (line) {
+      var out = '', n = 0;
+      for (var i = 0; i < line.length; i++) {
+        if (n >= 73) { out += '\r\n '; n = 0; }
+        out += line.charAt(i); n += 1;
+      }
+      return out;
+    };
     var lines = [
       'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//xingji//planner//ZH', 'CALSCALE:GREGORIAN',
-      'X-WR-CALNAME:' + plan.title
+      'X-WR-CALNAME:' + icsEsc(plan.title)
     ];
     plan.days.forEach(function (d) {
       var base = d.iso.replace(/-/g, '');
@@ -413,8 +427,8 @@ XJ.ENGINE = (function () {
           'UID:' + d.id + '-' + start + '-' + encodeURIComponent(title) + '@xingji',
           'DTSTART;TZID=Asia/Shanghai:' + s,
           'DTEND;TZID=Asia/Shanghai:' + e,
-          'SUMMARY:' + title,
-          'DESCRIPTION:' + desc.replace(/[,\n]/g, ' '),
+          fold('SUMMARY:' + icsEsc(title)),
+          fold('DESCRIPTION:' + icsEsc(desc)),
           'LOCATION:潮汕',
           'END:VEVENT');
       });
