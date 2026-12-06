@@ -543,7 +543,7 @@
       '</div></div>' : '') +
 
       (can.checks ? '<div class="card card--pad" style="margin-top:14px">' +
-      '<div class="row-between" style="margin-bottom:4px"><b style="font-size:13px">' + plan.checks.filter(function (c) { return c.ok; }).length + ' 项检查通过 · ' + plan.checks.filter(function (c) { return !c.ok; }).length + ' 项要注意</b>' +
+      '<div class="row-between" style="margin-bottom:4px"><b style="font-size:13px">' + plan.checks.filter(function (c) { return c.ok; }).length + ' 项检查通过' + (plan.checks.some(function (c) { return !c.ok; }) ? ' · ' + plan.checks.filter(function (c) { return !c.ok; }).length + ' 项要注意' : '') + '</b>' +
       '<span class="mono-sm">' + (plan.checks.every(function (c) { return c.ok; }) ? '可以直接出发' : '逐项检查') + '</span></div>' +
       '<div class="checks">' + checks + '</div></div>' : '') +
 
