@@ -178,6 +178,17 @@ function serveStatic(req, res, pathname) {
   });
 }
 
+/* 每天的总排程次数：防止一个脚本把模型额度刷光。进程重启会归零，够挡住误用 */
+let dayKey = new Date().toISOString().slice(0, 10);
+let dayCount = 0;
+function takeDailyQuota() {
+  const k = new Date().toISOString().slice(0, 10);
+  if (k !== dayKey) { dayKey = k; dayCount = 0; }
+  if (dayCount >= CONFIG.dailyPlans) return false;
+  dayCount += 1;
+  return true;
+}
+
 /* 把内部异常翻译成用户能看懂、状态码也正确的响应 */
 function planError(e) {
   const code = (e && e.code) || '';
@@ -185,6 +196,7 @@ function planError(e) {
   if (code === 'NO_CANDIDATES') return { status: 400, error: '这一带没找到能排进日程的地点，换个说法试试' };
   if (code === 'NO_SCHEDULE') return { status: 400, error: '这几个地点排不进一天，去掉一个再试' };
   if (code === 'RATE') return { status: 429, error: '用得太频繁了，等一分钟再试' };
+  if (code === 'CANCELLED') return { status: 499, error: '请求已取消' };
   return { status: 500, error: '服务出了点问题，稍后再试' };
 }
 
@@ -248,10 +260,19 @@ const server = http.createServer(async (req, res) => {
           'retry-after': '20',
         });
       }
+      if (!takeDailyQuota()) {
+        return send(res, 429, { error: '今天排得够多了，明天再来' }, 'application/json; charset=utf-8', {
+          'retry-after': '3600',
+        });
+      }
 
       running += 1;
+      const ac = new AbortController();
+      // 浏览器关掉页面 / 断网：立刻取消上游请求，别让模型继续算
+      const onClose = () => { if (!res.writableEnded) ac.abort(); };
+      res.on('close', onClose);
       let body;
-      try { body = await readBody(req); } catch (e) { running -= 1; throw e; }
+      try { body = await readBody(req); } catch (e) { running -= 1; res.off('close', onClose); throw e; }
       const brief = String(body.brief || '').slice(0, 400);
       const chips = body.chips || {};
       const stream = (req.headers.accept || '').includes('text/event-stream');
@@ -259,9 +280,10 @@ const server = http.createServer(async (req, res) => {
       try {
         if (!stream) {
           try {
-            const result = await plan(brief, chips);
+            const result = await plan(brief, chips, () => {}, { signal: ac.signal });
             return send(res, 200, result);
           } catch (e) {
+            if (e && e.code === 'CANCELLED') return;
             const pe = planError(e);
             console.error('plan', (e && e.code) || '-', e && e.message);
             return send(res, pe.status, { error: pe.error });
@@ -280,10 +302,14 @@ const server = http.createServer(async (req, res) => {
           if (!res.destroyed) res.write('data: ' + JSON.stringify({ type: 'log', text, t: Date.now() - pt0 }) + '\n\n');
         };
         try {
-          const result = await plan(brief, chips, log);
+          const result = await plan(brief, chips, log, { signal: ac.signal });
           log('排好了，用时 ' + ((Date.now() - pt0) / 1000).toFixed(1) + ' 秒');
           res.write('data: ' + JSON.stringify({ type: 'done', result }) + '\n\n');
         } catch (e) {
+          if (e && e.code === 'CANCELLED') {
+            console.log('客户端断开，已取消');
+            return;
+          }
           const pe = planError(e);
           console.error('plan', (e && e.code) || '-', e && e.message);
           if (!res.destroyed) {
@@ -292,6 +318,7 @@ const server = http.createServer(async (req, res) => {
         }
         return res.end();
       } finally {
+        res.off('close', onClose);
         running -= 1;
       }
     }
@@ -306,7 +333,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 /* 规划最长要跑 40 秒以上，默认的 300 秒够了；别让慢请求把连接一直挂着 */
-server.requestTimeout = 180 * 1000;
+server.requestTimeout = 120 * 1000;
 server.headersTimeout = 20 * 1000;
 
 server.listen(CONFIG.port, HOST, () => {

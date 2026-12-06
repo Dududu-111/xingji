@@ -1,0 +1,44 @@
+[Unit]
+Description=xingji planner (node, no root)
+Documentation=file:///opt/xingji/09-网页版/DEPLOY.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# 用普通用户跑：进程被攻破时也拿不到 root
+User=xingji
+Group=xingji
+WorkingDirectory=/opt/xingji/09-网页版
+EnvironmentFile=/opt/xingji/09-网页版/server/.env.local
+# 只监听回环，由 caddy/nginx 反代；不要让 Node 直接对公网
+ExecStart=/usr/bin/env node server/index.mjs
+Environment=NODE_ENV=production
+Environment=XJ_HOST=127.0.0.1
+Environment=PORT=8787
+Environment=XJ_TRUST_PROXY=1
+
+Restart=always
+RestartSec=2
+# 硬性资源上限，跑飞了也只影响自己
+MemoryMax=512M
+TasksMax=256
+LimitNOFILE=4096
+
+# 收紧权限：系统目录只读，只允许写自己的目录
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/xingji/09-网页版
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

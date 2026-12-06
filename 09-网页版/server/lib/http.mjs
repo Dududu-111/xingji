@@ -23,9 +23,11 @@ export function cacheSet(key, value, ttl = CONFIG.cacheTtlMs) {
 async function once(url, opts = {}) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs || 12000);
+  // 浏览器关掉页面时，服务端会 abort；请求要跟着断，否则模型还在烧 token
+  const signal = opts.signal ? AbortSignal.any([ctrl.signal, opts.signal]) : ctrl.signal;
   try {
     const res = await fetch(url, {
-      signal: ctrl.signal,
+      signal,
       redirect: 'follow',
       headers: {
         'user-agent': CONFIG.ua,

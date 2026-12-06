@@ -1038,6 +1038,7 @@ var lastRoute = '';
     }
     var curT = S.current();
     if (DRAFT && (!curT || DRAFT.trip !== curT.id)) draftDrop();   // 换了一份行程才丢草稿
+    if (r.name !== 'day') editingRow = null;                        // 离开单日页，收起没关的调整面板
     lastRoute = r.name;
     var plan = planFor();
     chrome(plan);
@@ -1181,6 +1182,15 @@ var lastRoute = '';
     var what = act.getAttribute('data-act');
     var v = act.getAttribute('data-v');
 
+    if (what === 'share') {
+      // 分享链接在导出页的「链接」页签；行程页的按钮先跳过去再切页签
+      go('#/export');
+      setTimeout(function () {
+        var tab = document.querySelector('[data-tab="link"]');
+        if (tab) tab.click();
+      }, 120);
+      return;
+    }
     if (what === 'draft-apply') {
       if (!draftOn()) return;
       var n = draftCount();
@@ -1377,6 +1387,7 @@ var lastRoute = '';
       reader.onload = function () {
         try {
           var n = S.importJSON(String(reader.result));
+          draftDrop();   // 导入后旧草稿指向的是旧数据，必须丢掉
           toast('导入了 ' + n + ' 份行程'); go('#/trips'); render();
         } catch (err) {
           toast('导入失败：' + (err.message || '文件格式不对'));

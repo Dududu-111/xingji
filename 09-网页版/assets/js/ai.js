@@ -420,8 +420,7 @@
       var hint = document.getElementById('aiHint');
       if (!hint) return;
       if (s.up) {
-        hint.textContent = '' + (s.providers.amap ? '高德地图' : 'OSM') +
-          ' · ' + (s.providers.weather ? '中央气象台' : '天气') + ' · 约 5 秒出结果';
+        hint.textContent = '服务正常 · 通常 5–20 秒';
       } else {
         hint.textContent = s.why;
         hint.classList.add('ai__hint--bad');

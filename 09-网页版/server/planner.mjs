@@ -99,7 +99,7 @@ export async function parseBrief(brief, chips = {}) {
             '不确定的给空字符串或 0，不要编造。',
         },
         { role: 'user', content: text || '（用户没写字，只选了选项）' },
-      ], { temperature: 0.1 });
+      ], { temperature: 0.1, signal });
       if (r && r.data) {
         const d = r.data;
         if (d.destination) out.destination = String(d.destination).replace(/市$/, '').trim();
@@ -430,7 +430,7 @@ async function explain(brief, days, log) {
             点位: d.rows.filter((x) => x.type === 'spot').map((x) => x.name),
           }))),
       },
-    ], { temperature: 0.6, maxTokens: 500 });
+    ], { temperature: 0.6, maxTokens: 500, signal });
     const txt = (r && r.text) || '';
     const i = txt.indexOf('{'), j = txt.lastIndexOf('}');
     if (i >= 0 && j > i) {
@@ -445,10 +445,20 @@ async function explain(brief, days, log) {
 
 /* ---------------------------------------------------------------- 主流程 */
 
-export async function plan(briefText, chips, onLog = () => {}) {
+export async function plan(briefText, chips, onLog = () => {}, opts = {}) {
+  const signal = opts.signal;
+  // 每个阶段之间查一次：用户关掉页面之后不再继续花钱
+  const checkpoint = () => {
+    if (signal && signal.aborted) {
+      const e = new Error('客户端已断开');
+      e.code = 'CANCELLED';
+      throw e;
+    }
+  };
   const log = (m) => onLog(String(m));
   const t0 = Date.now();
   const brief = await parseBrief(briefText, chips);
+  checkpoint();
   log(`看懂需求：${brief.destination || '（没说去哪）'} · ${brief.days} 天 · ${brief.people} 人 · ${brief.pace}` +
     (brief.interests.length ? ' · 偏好 ' + brief.interests.join('/') : '') +
     (brief.mustSee && brief.mustSee.length ? ' · 必去 ' + brief.mustSee.join('、') : ''));
@@ -459,7 +469,9 @@ export async function plan(briefText, chips, onLog = () => {}) {
     throw e;
   }
 
+  checkpoint();
   const weather = await forecastFor(brief.destination).catch(() => ({ days: [], source: null }));
+  checkpoint();
   log(weather.days.length
     ? `查了天气预报，未来 ${weather.days.length} 天`
     : '没查到这个地方的天气，先按晴天排');
@@ -474,7 +486,9 @@ export async function plan(briefText, chips, onLog = () => {}) {
   if (rainDays) log(`${rainDays} 天有雨，室外的地点往后放`);
 
   let cands = await recall(brief, log);
+  checkpoint();
   cands = await enrich(cands, log);
+  checkpoint();
 
   const perDay = PACE[brief.pace] || 3;
   const kinds = metas.map((m) => (m.weather ? m.weather.kind : 'sun'));

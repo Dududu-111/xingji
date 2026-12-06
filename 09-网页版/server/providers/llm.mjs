@@ -9,7 +9,7 @@ export function llmReady() {
   return !!CONFIG.llm.key;
 }
 
-export async function chat(messages, { json = false, temperature = 0.4, maxTokens = 1200 } = {}) {
+export async function chat(messages, { json = false, temperature = 0.4, maxTokens = 1200, signal } = {}) {
   if (!llmReady()) return null;
   const body = {
     model: CONFIG.llm.model,
@@ -20,6 +20,7 @@ export async function chat(messages, { json = false, temperature = 0.4, maxToken
   if (json) body.response_format = { type: 'json_object' };
   const d = await postJson(CONFIG.llm.base + '/chat/completions', body, {
     timeoutMs: CONFIG.llm.timeoutMs,
+    signal,
     headers: { authorization: 'Bearer ' + CONFIG.llm.key },
   });
   const text = d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;

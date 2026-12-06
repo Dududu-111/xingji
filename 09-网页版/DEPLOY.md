@@ -169,3 +169,16 @@ xingji.example.com {
 - **用量统计**：不接第三方，自己在服务端记一行「时间 / IP 哈希 / 耗时 / 是否成功」到日志文件，够回答「一天多少人用、失败率多少」。
 - **隐私页更新**：见第 1 节最后一条。
 - **robots.txt 与 sitemap**：想让搜索引擎收录的话补上；不想被收录就在 `robots.txt` 里 Disallow。
+
+
+## 进程与限额（v8.6）
+
+- **别用 root 跑**：仓库里带了 `deploy/xingji.service`（User=xingji、ProtectSystem=strict、内存上限 512M、只监听 127.0.0.1）。装法：
+  ```bash
+  useradd --system --home /opt/xingji --shell /usr/sbin/nologin xingji
+  cp deploy/xingji.service /etc/systemd/system/
+  systemctl daemon-reload && systemctl enable --now xingji
+  ```
+- **每日总额度**：`XJ_DAILY_PLANS`（默认 120，全站合计，进程重启归零）。到顶会回 429「今天排得够多了，明天再来」，防止演示站被人刷模型。
+- **关页面即停**：浏览器断开后服务端会取消上游请求，日志里出现「客户端断开，已取消」，不会继续烧 token。
+- **健康检查只回答进程活着**：`/healthz` 与 `/api/health` 都只回 `{"ok":true}`；上游（高德/模型）是否可用不对外暴露，也不假装健康。
