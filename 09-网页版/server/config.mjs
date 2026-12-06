@@ -26,7 +26,12 @@ const file = readEnvFile();
 const pick = (k, d = '') => process.env[k] || file[k] || d;
 
 export const CONFIG = {
+  host: pick('XJ_HOST', '127.0.0.1'),
   port: Number(pick('XJ_PORT', '8787')),
+  trustProxy: pick('XJ_TRUST_PROXY', '0') === '1',
+  ratePlan: Math.max(1, Number(pick('XJ_RATE_PLAN', '6'))),
+  maxConcurrent: Math.max(1, Number(pick('XJ_MAX_CONCURRENT', '4'))),
+  cors: String(pick('XJ_CORS', '')).split(',').map(function (x) { return x.trim(); }).filter(Boolean),
   amapKey: pick('XJ_AMAP_KEY'),
   llm: {
     key: pick('XJ_LLM_KEY'),

@@ -138,6 +138,25 @@ Oracle 的 Always Free 送 4 核 24G ARM 实例，长期不花钱，缺点是要
 - **不想备案**：直接用「IP:端口」访问，能用，但没有 HTTPS，链接也难看。适合小范围内测。
 - **想用域名**：必须备案（7–20 个工作日），流程见 [DEPLOY.md](DEPLOY.md) 第 3.1 节。
 
+### 学生机最简操作（不用懂前后端）
+
+买 1 核 2G、Ubuntu 22.04，然后用云控制台的网页终端，三步：
+
+```bash
+# 1) 上传发布包 xingji-server.zip 后，解压并进入
+sudo apt-get install -y unzip && unzip -o ~/xingji-server.zip -d /opt/xingji-src && cd /opt/xingji-src
+
+# 2) 安装（自动装 Node、写配置、开机自启）
+sudo bash deploy/server-install.sh
+
+# 3) 看结果
+curl -s http://127.0.0.1:8787/healthz
+```
+
+然后在控制台安全组放行 TCP 8787，浏览器打开 `http://服务器IP:8787`。
+
+要填 Key，改 `/opt/xingji/server/.env.local`，再 `sudo systemctl restart xingji`。
+
 ---
 
 ## 免费额度的坑（别踩）

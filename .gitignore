@@ -36,3 +36,5 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+发布包/*.zip
+发布包/*.exe
