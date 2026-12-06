@@ -27,7 +27,7 @@ const pick = (k, d = '') => process.env[k] || file[k] || d;
 
 export const CONFIG = {
   host: pick('XJ_HOST', '127.0.0.1'),
-  port: Number(pick('XJ_PORT', '8787')),
+  port: Number(pick('XJ_PORT', process.env.PORT || '8787')),   // 云平台（Render/Koyeb）会给 PORT
   trustProxy: pick('XJ_TRUST_PROXY', '0') === '1',
   ratePlan: Math.max(1, Number(pick('XJ_RATE_PLAN', '6'))),
   dailyPlans: Number(process.env.XJ_DAILY_PLANS || 120),
