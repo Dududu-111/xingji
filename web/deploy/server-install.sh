@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 行迹 · 服务器一键安装（Ubuntu 22.04 / 24.04，Debian 12 也可）
 #
-# 用法（把整个 09-网页版 目录上传或 clone 到服务器后，在这个目录里执行）：
+# 用法（把整个 web 目录上传或 clone 到服务器后，在这个目录里执行）：
 #   sudo bash deploy/server-install.sh
 #
 # 可选参数：

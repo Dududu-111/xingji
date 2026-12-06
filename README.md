@@ -6,7 +6,7 @@
 
 | 目录 | 是什么 | 怎么看 |
 |---|---|---|
-| [`09-网页版/`](09-网页版/) | 可上线的产品：官网、工作台、AI 规划、导出分享 | 见 [09-网页版/README.md](09-网页版/README.md) |
+| [`web/`](web/) | 可上线的产品：官网、工作台、AI 规划、导出分享 | 见 [web/README.md](web/README.md) |
 | [`08-设计壳/`](08-设计壳/) | 早期演示版：手机壳里的 HTML 原型，用来定交互 | 打开 `08-设计壳/index.html` |
 
 线上地址（GitHub Pages 自动发布）：`https://你的用户名.github.io/仓库名/`，原型在 `/demo/`。
@@ -24,7 +24,7 @@
 ## 本地跑
 
 ```bash
-cd 09-网页版
+cd web
 cp server/.env.example server/.env.local   # 可选，不填也能用内置地点库
 node server/index.mjs                       # http://127.0.0.1:8787
 ```
@@ -35,7 +35,7 @@ node server/index.mjs                       # http://127.0.0.1:8787
 
 ```
 08-设计壳/            早期原型（纯静态）
-09-网页版/            可上线版本
+web/            可上线版本
   index.html          官网
   app.html            工作台
   assets/             无框架前端
@@ -48,8 +48,8 @@ node server/index.mjs                       # http://127.0.0.1:8787
 
 ## 部署
 
-- 只放网页：Netlify / Vercel / Cloudflare Pages 拖 `09-网页版` 里的静态文件即可，AI 按钮会提示需要后端
-- 带 AI：一台服务器或容器平台，按 [`09-网页版/DEPLOY.md`](09-网页版/DEPLOY.md) 两条命令跑起来
+- 只放网页：Netlify / Vercel / Cloudflare Pages 拖 `web` 里的静态文件即可，AI 按钮会提示需要后端
+- 带 AI：一台服务器或容器平台，按 [`web/DEPLOY.md`](web/DEPLOY.md) 两条命令跑起来
 - GitHub Pages：推 main 自动发布静态部分，`server/` 不会上传
 
 ## 数据与隐私

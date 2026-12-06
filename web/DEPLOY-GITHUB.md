@@ -74,7 +74,7 @@ HF 的免费 Space 可以跑任意 Docker，给一个 `https://用户名-项目�
 
 已经准备好的东西：
 
-- `.github/workflows/pages.yml`：push 到 main 时，自动把 `09-网页版` 里的静态文件发到 Pages。
+- `.github/workflows/pages.yml`：push 到 main 时，自动把 `web` 里的静态文件发到 Pages。
 - `assets/js/config.js`：默认空字符串（同源），填后端地址就能跨域。
 - 服务端 `XJ_CORS`：只放行你写进去的前端域名。
 

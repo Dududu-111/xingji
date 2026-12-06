@@ -41,7 +41,7 @@
 
 以 Zeabur / Railway / Fly.io 任一为例，步骤一样：
 
-1. 把 `09-网页版` 单独建一个 Git 仓库（不要把整个课程项目推上去，里面还有旧版 App 和截图）。
+1. 把 `web` 单独建一个 Git 仓库（不要把整个课程项目推上去，里面还有旧版 App 和截图）。
 2. 仓库根目录放好 `Dockerfile`（已提供），平台会自己识别。
 3. 环境变量里填：
    ```
@@ -80,8 +80,8 @@ fly deploy
 # 1) 装 Docker（Ubuntu）
 curl -fsSL https://get.docker.com | sh
 
-# 2) 把 09-网页版 传上去（本地执行）
-scp -r "09-网页版" user@server:/opt/xingji
+# 2) 把 web 传上去（本地执行）
+scp -r "web" user@server:/opt/xingji
 
 # 3) 写环境变量
 cd /opt/xingji

@@ -40,12 +40,12 @@ venv/
 发布包/*.exe
 
 # ── 网页版：截图、字体源文件、设计记录、本地配置 ────────
-09-网页版/shots/
+web/shots/
 08-设计壳/shots/
 08-设计壳/shots-apple/
-09-网页版/assets/fonts/src/
-09-网页版/server/.env.local
-09-网页版/server/data/*.json
+web/assets/fonts/src/
+web/server/.env.local
+web/server/data/*.json
 .finesse/
 
 # ── 构建产物与发布包 ──────────────────────────────────

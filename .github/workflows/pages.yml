@@ -1,7 +1,7 @@
 name: 部署网页版到 GitHub Pages
 
 # 只发布静态文件：
-#   09-网页版/  → 站点根目录
+#   web/  → 站点根目录
 #   08-设计壳/  → /demo/（去掉截图和 Python 脚本）
 # server/ 不上去，它需要 Node 常驻，Pages 跑不了。
 
@@ -9,7 +9,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "09-网页版/**"
+      - "web/**"
       - "08-设计壳/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
@@ -32,7 +32,7 @@ jobs:
       - name: 组装静态站点
         run: |
           mkdir -p dist/demo
-          cd "09-网页版"
+          cd "web"
           cp -r index.html app.html privacy.html terms.html 404.html \
                 manifest.webmanifest sw.js assets ../dist/
           rm -rf ../dist/assets/fonts/src
