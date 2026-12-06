@@ -88,35 +88,38 @@ XJ.ENGINE = (function () {
     });
     var days = [];
     var carry = D.DEPART;
+    var lastIdx = -1;
+    for (var k = 0; k <= maxDay; k++) { if ((buckets[k] || []).length) lastIdx = k; }
 
     for (var di = 0; di <= maxDay; di++) {
       var arr = buckets[di] || [];
       if (!arr.length) continue;
-      (function (arr, di) {
+      var dayNo = days.length;   // 页面上的第几天，与片区桶下标无关
+      (function (arr, di, dayNo) {
       var now = START;
       var from = carry;
       var rows = [];
       var cost = 0;
       var walk = 0;
       var areas = [];
-      var stamp = dayStamp(opts.date, di, D.DATES[di]);
+      var stamp = dayStamp(opts.date, dayNo, D.DATES[dayNo]);
 
       arr.forEach(function (p) {
         if (from !== p.area) {
-          var leg = D.LEGS[nm(from) + '|' + nm(p.area)];
-          if (leg) {
-            rows.push({
-              type: 'transit',
-              t: fromMin(now),
-              start: now,
-              label: (from === D.DEPART ? '校门口 → ' : nm(from) + ' → ') + nm(p.area),
-              from: from, to: p.area,
-              dur: leg[0], cost: leg[1], note: leg[2]
-            });
-            now += leg[0] + GAP_AFTER_TRANSIT;
-            cost += leg[1];
-            from = p.area;
-          }
+          var leg = D.LEGS[nm(from) + '|' + nm(p.area)] || D.LEGS[nm(p.area) + '|' + nm(from)];
+          var est = false;
+          if (!leg) { leg = [45, 8, '跨区估算']; est = true; }
+          rows.push({
+            type: 'transit',
+            t: fromMin(now),
+            start: now,
+            label: (from === D.DEPART ? '校门口 → ' : nm(from) + ' → ') + nm(p.area),
+            from: from, to: p.area,
+            dur: leg[0], cost: leg[1], note: leg[2], est: est
+          });
+          now += leg[0] + GAP_AFTER_TRANSIT;
+          cost += leg[1];
+          from = p.area;
         }
         var ov = overrides[p.id] || {};
         var stay = clampDur(ov.dur != null ? ov.dur : p.dur);
@@ -159,10 +162,10 @@ XJ.ENGINE = (function () {
       // 当天最后一个点位结束的时刻
       var lastSpot = rows.filter(function (r) { return r.type === 'spot'; }).pop();
       var endMin = lastSpot ? lastSpot.start + lastSpot.dur : START;
-      var stayHome = di === maxDay;   // 只有最后一晚回家，中间每晚都算过夜
+      var stayHome = di === lastIdx;   // 只有最后一晚回家，中间每晚都算过夜
 
       if (stayHome) {
-        var back = D.LEGS[nm(from) + '|校门口'];
+        var back = D.LEGS[nm(from) + '|校门口'] || D.LEGS['校门口|' + nm(from)];
         if (back) {
           rows.push({
             type: 'transit',
@@ -181,8 +184,8 @@ XJ.ENGINE = (function () {
       }
 
       days.push({
-        id: 'd' + (di + 1),
-        name: areas.map(function (a) { return AREA_TITLE[a]; }).join(' · '),
+        id: 'd' + (dayNo + 1),
+        name: areas.map(function (a) { return AREA_TITLE[a] || a; }).join(' · '),
         date: stamp.date,
         week: stamp.week,
         iso: stamp.iso,
@@ -193,7 +196,7 @@ XJ.ENGINE = (function () {
         cost: cost,
         areas: areas
       });
-      })(arr, di);
+      })(arr, di, dayNo);
     }
 
     var areaIds = [];
@@ -245,7 +248,7 @@ XJ.ENGINE = (function () {
       var arrive = lastBack.start + lastBack.dur;
       out.push({
         id: 'bus', ok: arrive <= LAST_BUS_ARRIVE, label: '末班车',
-        detail: lastBack.note + '，' + fromMin(arrive) + ' 到校'
+        detail: String(lastBack.note || '').replace(/[，,]\s*\d{1,2}:\d{2}\s*到校/g, '').replace(/^\s*[，,]/, '') + '，' + fromMin(arrive) + ' 到校'
       });
     }
 
@@ -270,8 +273,11 @@ XJ.ENGINE = (function () {
     });
 
     // 4 正餐：每天得有一顿能坐下的饭
+    // 只挑一两个点的短天不必专门排一顿饭，不算不合格
     var missing = plan.days.filter(function (d) {
-      return !d.rows.some(function (r) { return r.type === 'spot' && r.cat === 'food'; });
+      var spots = d.rows.filter(function (r) { return r.type === 'spot'; });
+      if (spots.length < 3) return false;
+      return !spots.some(function (r) { return r.cat === 'food'; });
     });
     out.push({
       id: 'meal', ok: missing.length === 0, label: '正餐',

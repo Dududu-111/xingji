@@ -563,6 +563,12 @@ export async function plan(briefText, chips, onLog = () => {}) {
     if (trimmed.length) log('超预算，去掉了：' + trimmed.join('、'));
   }
 
+  // 砍完点后，每天的 ticket/transit 要按当前 rows 重算，别用砍之前的旧值
+  for (const dp of dayPlans) {
+    dp.ticket = dp.rows.reduce((x, r) => x + (r.type === 'spot' && !r.food ? r.cost : 0), 0);
+    dp.transit = dp.rows.reduce((x, r) => x + (r.type === 'transit' ? r.cost : 0), 0);
+  }
+
   const summary = await explain(brief, dayPlans, log);
 
   const ticket = dayPlans.reduce((s, d) => s + d.ticket, 0);

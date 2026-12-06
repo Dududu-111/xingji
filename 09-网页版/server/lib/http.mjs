@@ -2,6 +2,7 @@
 import { CONFIG } from '../config.mjs';
 
 const cache = new Map();
+const CACHE_MAX = 200;   // 键来自用户输入，必须封顶
 
 export function cacheGet(key) {
   const hit = cache.get(key);
@@ -11,6 +12,10 @@ export function cacheGet(key) {
 }
 
 export function cacheSet(key, value, ttl = CONFIG.cacheTtlMs) {
+  if (cache.size >= CACHE_MAX) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
   cache.set(key, { value, exp: Date.now() + ttl });
   return value;
 }

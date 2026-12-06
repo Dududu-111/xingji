@@ -28,8 +28,12 @@ const ROOT = path.resolve(here, '..');
 const HOST = CONFIG.host;
 const TRUST_PROXY = CONFIG.trustProxy;
 const RATE_PLAN = CONFIG.ratePlan;
+const RATE_IO = 30;   // 搜索、天气等辅助接口，每分钟每 IP 30 次
 /* 前后端分开部署时，把前端域名写进来，逗号分隔；* 表示都放行（不推荐） */
-const CORS = CONFIG.cors;
+const CORS = CONFIG.cors.filter((o) => {
+  if (o === '*') { console.warn('[xingji] XJ_CORS=* 已忽略：请写具体来源，例如 https://name.github.io'); return false; }
+  return /^https?:\/\//.test(o);
+});
 const MAX_CONCURRENT = CONFIG.maxConcurrent;
 const STARTED = Date.now();
 
@@ -95,8 +99,10 @@ async function readBody(req, limit = 200 * 1024) {
 const buckets = new Map();
 function clientIp(req) {
   if (TRUST_PROXY) {
-    const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-    if (fwd) return fwd;
+    // 反向代理用 $proxy_add_x_forwarded_for 时，真实客户端在最后；取最左会被伪造
+    const list = String(req.headers['x-forwarded-for'] || '').split(',').map((x) => x.trim()).filter(Boolean);
+    const last = list[list.length - 1];
+    if (last && /^[0-9a-fA-F:.]{3,45}$/.test(last)) return last;
   }
   return req.socket.remoteAddress || 'unknown';
 }
@@ -118,9 +124,9 @@ setInterval(() => {
 function applyCors(req, res) {
   const origin = String(req.headers.origin || '');
   if (!origin || !CORS.length) return;
-  const allow = CORS.includes('*') || CORS.includes(origin);
+  const allow = CORS.includes(origin);
   if (!allow) return;
-  res.setHeader('access-control-allow-origin', CORS.includes('*') ? '*' : origin);
+  res.setHeader('access-control-allow-origin', origin);
   res.setHeader('vary', 'Origin');
   res.setHeader('access-control-allow-methods', 'GET, POST, OPTIONS');
   res.setHeader('access-control-allow-headers', 'content-type, accept');
@@ -130,11 +136,19 @@ function applyCors(req, res) {
 let running = 0;
 
 /* ---------------- 静态文件 ---------------- */
+const STATIC_EXT = new Set(Object.keys(MIME).filter((e) => e !== '.mjs'));
+const DENY_SEG = new Set(['server', 'deploy', 'tools', '发布包', '.git', '.github', 'node_modules', '.finesse']);
+
 function serveStatic(req, res, pathname) {
-  let rel = decodeURIComponent(pathname);
+  let rel;
+  try { rel = decodeURIComponent(pathname); } catch (e) { return send(res, 400, { error: 'bad path' }); }
   if (rel === '/') rel = '/index.html';
   const file = path.normalize(path.join(ROOT, rel));
-  if (!file.startsWith(ROOT)) return send(res, 403, { error: 'forbidden' });
+  const inside = path.relative(ROOT, file);
+  if (!inside || inside.startsWith('..') || path.isAbsolute(inside)) return send(res, 403, { error: 'forbidden' });
+  const segs = inside.split(path.sep);
+  if (segs.some((x) => !x || x.startsWith('.') || DENY_SEG.has(x))) return send(res, 404, { error: 'not found' });
+  if (!STATIC_EXT.has(path.extname(file).toLowerCase())) return send(res, 404, { error: 'not found' });
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) {
       const notFound = path.join(ROOT, '404.html');
@@ -197,13 +211,15 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (p === '/api/search') {
-      const q = url.searchParams.get('q') || '';
+      if (!takeToken('io:' + ip, RATE_IO)) return send(res, 429, { error: '查得太快了' }, 'application/json; charset=utf-8', { 'retry-after': '60' });
+      const q = String(url.searchParams.get('q') || '').slice(0, 80);
       if (!q.trim()) return send(res, 400, { error: '缺少 q' });
-      return send(res, 200, await search(q, Number(url.searchParams.get('n')) || 6));
+      return send(res, 200, await search(q, Math.min(10, Number(url.searchParams.get('n')) || 6)));
     }
 
     if (p === '/api/weather') {
-      const place = url.searchParams.get('place') || '';
+      if (!takeToken('io:' + ip, RATE_IO)) return send(res, 429, { error: '查得太快了' }, 'application/json; charset=utf-8', { 'retry-after': '60' });
+      const place = String(url.searchParams.get('place') || '').slice(0, 24);
       if (!place.trim()) return send(res, 400, { error: '缺少 place' });
       return send(res, 200, await forecastFor(place));
     }
@@ -220,12 +236,13 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
-      const body = await readBody(req);
-      const brief = String(body.brief || '');
+      running += 1;
+      let body;
+      try { body = await readBody(req); } catch (e) { running -= 1; throw e; }
+      const brief = String(body.brief || '').slice(0, 400);
       const chips = body.chips || {};
       const stream = (req.headers.accept || '').includes('text/event-stream');
 
-      running += 1;
       try {
         if (!stream) {
           const result = await plan(brief, chips);
@@ -260,7 +277,7 @@ const server = http.createServer(async (req, res) => {
     return serveStatic(req, res, p);
   } catch (e) {
     console.error('500', p, e && e.message);
-    return send(res, 500, { error: e.message || '服务出错' });
+    return send(res, 500, { error: '服务出了点问题，稍后再试' });
   }
 });
 

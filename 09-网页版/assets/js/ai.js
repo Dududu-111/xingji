@@ -29,6 +29,11 @@
   function qwrite(list) {
     try { localStorage.setItem(QKEY, JSON.stringify(list.slice(0, 5))); } catch (e) { /* 存不下就算了 */ }
   }
+  var PENDING = null;   // 正在重试的那条队列任务，成功了才出队
+  function qdrop(item) {
+    var list = qread().filter(function (x) { return !(x.at === item.at && x.brief === item.brief); });
+    qwrite(list);
+  }
   function enqueue(brief, chips) {
     var list = qread();
     list.unshift({ brief: brief, chips: chips, at: Date.now() });
@@ -39,7 +44,7 @@
     var list = qread();
     if (!list.length) return;
     var first = list[0];
-    qwrite(list.slice(1));
+    PENDING = first;
     if ($('#aiBrief')) {
       $('#aiBrief').value = first.brief;
       if (first.chips) {
@@ -221,10 +226,12 @@
       }, 0);
       logLine('好了：' + (result.days || []).length + ' 天，' + __n + ' 个地点，人均 ¥' + result.per);
       renderResult(result);
+      if (PENDING) { qdrop(PENDING); PENDING = null; }
     } catch (e) {
       logLine('失败：' + e.message, 'bad');
       if (/Failed to fetch|NetworkError|network|连不上服务/.test(String(e.message))) {
-        enqueue(brief, chips);
+        if (PENDING) { toast('还没连上，这句留在队列里'); PENDING = null; }
+        else enqueue(brief, chips);
       } else {
         toast(e.message);
       }
@@ -315,9 +322,9 @@
     drawMap(plan);
     $('#aiSave').addEventListener('click', function () {
       var host2 = document.querySelector('.aires__actions');
-      if (!host2 || host2.querySelector('.aiconfirm')) return;
+      if (!host2 || document.querySelector('.aiconfirm')) return;   // 一次只挂一个确认框
       var spotsOf = function (d) { return d.rows.filter(function (r) { return r.type === 'spot'; }).length; };
-      var dayLine = plan.days.map(function (d, i) { return 'D' + (i + 1) + ' ' + spotsOf(d) + ' 个点位'; }).join(' · ');
+      var dayLine = plan.days.map(function (d, i) { return 'D' + (i + 1) + ' ' + spotsOf(d) + ' 个地点'; }).join(' · ');
       var spotCount = plan.days.reduce(function (n, d) { return n + spotsOf(d); }, 0);
       var box = document.createElement('div');
       box.className = 'aiconfirm';
@@ -325,13 +332,17 @@
         '<b>保存后会新建一份行程</b>' +
         '<span>' + esc(plan.title) + ' · ' + plan.days.length + ' 天 · 人均 ¥' + plan.per +
         (plan.budget ? ' · 预算 ¥' + plan.budget : '') + '</span>' +
-        '<span class="aiconfirm__d">' + esc(dayLine) + ' · 共 ' + spotCount + ' 个点位</span>' +
+        '<span class="aiconfirm__d">' + esc(dayLine) + ' 共 ' + spotCount + ' 个地点</span>' +
         '<span class="aiconfirm__acts">' +
         '<button class="btn btn--primary btn--sm" type="button" id="aiDoSave">保存这份行程</button>' +
         '<button class="btn btn--ghost btn--sm" type="button" id="aiCancelSave">再看看</button>' +
         '</span>';
       host2.parentNode.insertBefore(box, host2.nextSibling);
       document.getElementById('aiDoSave').addEventListener('click', function () {
+        var btn = this;
+        if (btn.disabled) return;                 // 双击只存一次
+        btn.disabled = true;
+        btn.textContent = '保存中…';
         var t = S.saveAiPlan(plan);
         toast('已存进「我的行程」');
         setTimeout(function () { location.hash = '#/trip/' + t.id; }, 300);

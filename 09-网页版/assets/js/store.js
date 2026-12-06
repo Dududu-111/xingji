@@ -85,7 +85,10 @@ XJ.STORE = (function () {
   /* 老版本只有一份「当前选择 + 已存行程」，搬成第一份行程 */
   function migrateOld() {
     var raw = null;
-    try { raw = window.localStorage.getItem(OLD_KEY); } catch (e) { return; }
+    try {
+      if (window.localStorage.getItem(KEY)) return;   // 已有 v2 数据，不再用旧键覆盖
+      raw = window.localStorage.getItem(OLD_KEY);
+    } catch (e) { return; }
     if (!raw) return;
     try {
       var old = JSON.parse(raw);
@@ -102,6 +105,7 @@ XJ.STORE = (function () {
         state.trips.push(t);
       });
       state.seenIntro = !!old.seenIntro;
+      try { window.localStorage.removeItem(OLD_KEY); } catch (e2) { /* 忽略 */ }
     } catch (e) { /* 忽略 */ }
   }
 
@@ -175,7 +179,13 @@ XJ.STORE = (function () {
 
   function setDate(iso) {
     var t = current(); if (!t) return;
-    t.date = iso || todayISO(); t.updatedAt = Date.now(); persist();
+    var v = String(iso || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) v = todayISO();
+    else {
+      var dt = new Date(v + 'T00:00:00');
+      if (isNaN(dt.getTime()) || dt.getFullYear() !== +v.slice(0, 4) || dt.getMonth() + 1 !== +v.slice(5, 7) || dt.getDate() !== +v.slice(8, 10)) v = todayISO();
+    }
+    t.date = v; t.updatedAt = Date.now(); persist();
   }
   function setPeople(n) {
     var t = current(); if (!t) return;
@@ -253,11 +263,28 @@ XJ.STORE = (function () {
     return out;
   }
 
+  /* 片区：认识的 id 原样用；中文名或陌生地名保留字符串，排程按第 1 天兜底 */
+  function areaOf(v) {
+    var s = String(v || '').trim();
+    if (!s) return 'shantou';
+    if (D.AREA[s]) return s;
+    return s.slice(0, 12);
+  }
+  function areaIdOf(v) {
+    var s = String(v || '').trim();
+    if (!s) return '';
+    if (D.AREA[s]) return s;
+    for (var k in D.AREA) {
+      if (D.AREA[k] && D.AREA[k].name && (D.AREA[k].name === s || s.indexOf(D.AREA[k].name) >= 0)) return k;
+    }
+    return '';
+  }
+
   function addPlace(data) {
     var p = {
       id: uid('c'),
       name: String(data.name || '').trim().slice(0, 24) || '新地点',
-      area: D.AREA[data.area] ? data.area : 'shantou',
+      area: areaOf(data.area),
       tag: String(data.tag || '').trim().slice(0, 6) || '自定',
       dur: clamp(parseInt(data.dur, 10) || 60, 15, 480),
       cost: clamp(parseInt(data.cost, 10) || 0, 0, 2000),
@@ -277,7 +304,7 @@ XJ.STORE = (function () {
     var p = state.custom[id];
     if (!p) return null;
     if (data.name != null) p.name = String(data.name).trim().slice(0, 24) || p.name;
-    if (data.area != null && D.AREA[data.area]) p.area = data.area;
+    if (data.area != null) p.area = areaOf(data.area);
     if (data.tag != null) p.tag = String(data.tag).trim().slice(0, 6) || p.tag;
     if (data.dur != null) p.dur = clamp(parseInt(data.dur, 10) || 60, 15, 480);
     if (data.cost != null) p.cost = clamp(parseInt(data.cost, 10) || 0, 0, 2000);
@@ -403,35 +430,91 @@ XJ.STORE = (function () {
     return { v: 2, name: t.name, date: t.date, people: t.people, budget: t.budget, picks: t.picks, custom: custom, overrides: t.overrides || {}, share: shareVis(t) };
   }
 
+  function sum(str) {
+    var h = 5381, i;
+    for (i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) >>> 0;
+    return h.toString(36);
+  }
+
   function shareUrl() {
     var data = shareData();
     if (!data || !data.picks.length) return '';
+    var json = JSON.stringify(data);
     var base = window.location.href.split('?')[0].split('#')[0];
-    return base + '#/s/' + b64(JSON.stringify(data));
+    return base + '#/s/' + b64(json) + '.' + sum(json);   // 尾巴是校验，被截断就能识别
   }
 
   function readShare() {
-    var m = String(window.location.hash || '').match(/^#?\/s\/([A-Za-z0-9_-]+)/);
+    var m = String(window.location.hash || '').match(/^#?\/s\/([A-Za-z0-9_-]+)(?:\.([a-z0-9]+))?/);
     if (!m) return null;
     try {
-      var data = JSON.parse(unb64(m[1]));
-      if (!data || !data.picks || !data.picks.length) return null;
-      data.custom = data.custom || {};
-      data.overrides = data.overrides || {};
-      data.share = data.share || {};
-      return data;
-    } catch (e) { return null; }
+      var raw = unb64(m[1]);
+      if (m[2] && sum(raw) !== m[2]) return { broken: true };   // 链接被截断或改过
+      var data = JSON.parse(raw);
+      // 分享数据是别人给的：字段类型、长度、id 形状都要过一遍再相信
+      var clean = function (v, n) { return String(v == null ? '' : v).replace(/[<>\u0000-\u001f]/g, '').slice(0, n); };
+      var num = function (v, lo, hi, d) { var x = Number(v); return isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
+      var picks = Array.isArray(data.picks) ? data.picks.filter(function (id) {
+        return /^[A-Za-z0-9_-]{1,24}$/.test(String(id)) && !!place(id);
+      }).slice(0, 40) : [];
+      if (!picks.length) return { broken: true };
+      var custom = {};
+      Object.keys(data.custom || {}).forEach(function (k) {
+        if (!/^[A-Za-z0-9_-]{1,24}$/.test(k)) return;
+        var c = data.custom[k] || {};
+        if (!c.name) return;
+        custom[k] = {
+          id: k, custom: true,
+          name: clean(c.name, 24), tag: clean(c.tag, 6), note: clean(c.note, 80),
+          area: clean(c.area, 12) || 'shantou',
+          dur: num(c.dur, 5, 480, 60), cost: num(c.cost, 0, 2000, 0),
+          indoor: !!c.indoor, food: !!c.food,
+        };
+      });
+      var ov = {};
+      Object.keys(data.overrides || {}).forEach(function (k) {
+        if (picks.indexOf(k) < 0) return;
+        var v = data.overrides[k] || {}, o = {};
+        if (v.dur != null) o.dur = num(v.dur, 5, 480, 60);
+        if (v.cost != null) o.cost = num(v.cost, 0, 2000, 0);
+        if (/^\d{1,2}:\d{2}$/.test(String(v.start || ''))) o.start = String(v.start);
+        if (v.day != null) o.day = num(v.day, 0, 14, 0);
+        if (Object.keys(o).length) ov[k] = o;
+      });
+      var share = {};
+      ['money', 'people', 'checks', 'notes'].forEach(function (k) {
+        if (data.share && data.share[k] === false) share[k] = false;
+      });
+      return {
+        name: clean(data.name, 40), date: /^\d{4}-\d{2}-\d{2}$/.test(String(data.date || '')) ? data.date : '',
+        people: num(data.people, 1, 8, 2), budget: num(data.budget, 0, 10000, 0),
+        picks: picks, custom: custom, overrides: ov, share: share, ai: null,
+      };
+    } catch (e) { return { broken: true }; }
   }
 
   /* 把分享来的行程复制成自己的一份 */
   function adoptShare(data) {
-    Object.keys(data.custom || {}).forEach(function (k) { state.custom[k] = data.custom[k]; });
+    var map = {};
+    Object.keys(data.custom || {}).forEach(function (k) {
+      var src = data.custom[k];
+      if (!src || !src.name) return;
+      var nid = uid('s');
+      map[k] = nid;
+      var cp = JSON.parse(JSON.stringify(src));
+      cp.id = nid; cp.custom = true;
+      state.custom[nid] = cp;
+    });
+    var picks = (data.picks || []).map(function (id) { return map[id] || id; })
+      .filter(function (id) { return !!place(id); });
     var t = newTrip({
       name: data.name || '', date: data.date || todayISO(),
-      people: data.people, budget: data.budget,
-      picks: (data.picks || []).filter(function (id) { return !!place(id); })
+      people: data.people, budget: data.budget, picks: picks
     });
-    t.overrides = JSON.parse(JSON.stringify(data.overrides || {}));
+    var ov = {};
+    Object.keys(data.overrides || {}).forEach(function (k) { ov[map[k] || k] = data.overrides[k]; });
+    t.overrides = ov;
+    if (data.ai) t.ai = data.ai;
     t.share = data.share || {};
     state.trips.unshift(t);
     state.currentId = t.id;
@@ -450,11 +533,18 @@ XJ.STORE = (function () {
     var custom = data.custom || {};
     Object.keys(custom).forEach(function (k) { if (custom[k] && custom[k].name) { state.custom[k] = custom[k]; ids[k] = true; } });
     var added = 0;
+    function sig(x) {
+      return [x.name || '', x.date || '', (x.picks || []).slice().sort().join(',')].join('|');
+    }
+    var seen = {};
+    state.trips.forEach(function (x) { seen[sig(x)] = true; });
     data.trips.forEach(function (t) {
       if (!t || !t.picks) return;
+      if (seen[sig(t)]) return;                    // 同一份导两次，不重复建
       var nt = newTrip({ name: t.name, date: t.date, people: t.people, budget: t.budget, picks: t.picks.filter(function (id) { return !!place(id); }) });
       nt.overrides = t.overrides || {};
       state.trips.push(nt);
+      seen[sig(t)] = true;
       added++;
     });
     persist();
@@ -482,7 +572,7 @@ XJ.STORE = (function () {
           state.custom[id] = {
             id: id,
             name: r.name,
-            area: r.area || dest,
+            area: areaIdOf(r.area) || areaOf(r.area || dest),
             city: r.city || dest,
             tag: r.tag || 'AI 找的',
             dur: r.dur || 60,
