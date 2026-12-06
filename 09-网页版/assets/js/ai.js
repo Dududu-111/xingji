@@ -62,12 +62,18 @@
   /* 服务地址：默认同源。把前端单独放 GitHub Pages 时，
      在 assets/js/config.js 里把 window.XJ_API_BASE 指到后端域名即可。 */
   var BASE = (window.XJ_API_BASE || '').replace(/\/$/, '');
+var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI 需要另配服务
   var apiUrl = function (p) { return BASE + '/' + String(p).replace(/^\//, ''); };
   var RUN = { busy: false, plan: null, log: [], t0: 0 };
   var map = null;
 
   /* ------------------------------------------------------------ 可用性 */
   async function probe() {
+    if (NO_SERVER) {
+      API.up = false;
+      API.why = '纯前端版本：AI 规划要另配后端，其余功能都能用。';
+      return API;
+    }
     if (location.protocol === 'file:') {
       API.up = false;
       API.why = 'AI 规划需要连服务。自己挑地点可以离线用。';
@@ -163,6 +169,7 @@
   /* ------------------------------------------------------------ 运行 */
   async function run() {
     if (RUN.busy) return;
+    if (NO_SERVER) { toast('这个版本没带服务，AI 规划要先部署后端（见 README）'); return; }
     var brief = ($('#aiBrief') && $('#aiBrief').value || '').trim();
     if (!brief) { toast('先说说这次想怎么玩'); $('#aiBrief').focus(); return; }
     var chips = {
