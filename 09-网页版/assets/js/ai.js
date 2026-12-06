@@ -54,6 +54,10 @@
   }
 
   var API = { up: false, why: '' };
+  /* 服务地址：默认同源。把前端单独放 GitHub Pages 时，
+     在 assets/js/config.js 里把 window.XJ_API_BASE 指到后端域名即可。 */
+  var BASE = (window.XJ_API_BASE || '').replace(/\/$/, '');
+  var apiUrl = function (p) { return BASE + '/' + String(p).replace(/^\//, ''); };
   var RUN = { busy: false, plan: null, log: [], t0: 0 };
   var map = null;
 
@@ -65,7 +69,7 @@
       return API;
     }
     try {
-      var r = await fetch('api/health', { cache: 'no-store' });
+      var r = await fetch(apiUrl('api/health'), { cache: 'no-store' });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       var d = await r.json();
       API.up = true;
@@ -181,7 +185,7 @@
         logLine(h.why, 'bad');
         throw new Error('连不上服务');
       }
-      var res = await fetch('api/plan', {
+      var res = await fetch(apiUrl('api/plan'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
         body: JSON.stringify({ brief: brief, chips: chips }),

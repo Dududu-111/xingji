@@ -28,6 +28,8 @@ const ROOT = path.resolve(here, '..');
 const HOST = process.env.XJ_HOST || '127.0.0.1';
 const TRUST_PROXY = process.env.XJ_TRUST_PROXY === '1';
 const RATE_PLAN = Math.max(1, Number(process.env.XJ_RATE_PLAN || 6));
+/* 前后端分开部署时，把前端域名写进来，逗号分隔；* 表示都放行（不推荐） */
+const CORS = String(process.env.XJ_CORS || '').split(',').map((x) => x.trim()).filter(Boolean);
 const MAX_CONCURRENT = Math.max(1, Number(process.env.XJ_MAX_CONCURRENT || 4));
 const STARTED = Date.now();
 
@@ -113,6 +115,18 @@ setInterval(() => {
   for (const [ip, b] of buckets) if (b.t < cut) buckets.delete(ip);
 }, 5 * 60 * 1000).unref();
 
+function applyCors(req, res) {
+  const origin = String(req.headers.origin || '');
+  if (!origin || !CORS.length) return;
+  const allow = CORS.includes('*') || CORS.includes(origin);
+  if (!allow) return;
+  res.setHeader('access-control-allow-origin', CORS.includes('*') ? '*' : origin);
+  res.setHeader('vary', 'Origin');
+  res.setHeader('access-control-allow-methods', 'GET, POST, OPTIONS');
+  res.setHeader('access-control-allow-headers', 'content-type, accept');
+  res.setHeader('access-control-max-age', '600');
+}
+
 let running = 0;
 
 /* ---------------- 静态文件 ---------------- */
@@ -163,6 +177,14 @@ const server = http.createServer(async (req, res) => {
       console.log(`${res.statusCode} ${req.method} ${p} ${ms}ms ${ip}`);
     }
   });
+
+  if (p.startsWith('/api/')) {
+    applyCors(req, res);
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, { 'cache-control': 'no-store', ...SECURITY_HEADERS });
+      return res.end();
+    }
+  }
 
   try {
     if (p === '/api/health' || p === '/healthz') {

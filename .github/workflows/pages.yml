@@ -1,11 +1,13 @@
-name: 发布预览
+name: 部署网页版到 GitHub Pages
 
-# 把 08-设计壳/行迹 整个目录发布成网页，队友手机上就能打开。
-# 启用步骤：仓库 Settings → Pages → Source 选「GitHub Actions」
+# 只部署 09-网页版 里的静态文件；server/ 不上去（它需要 Node 常驻，Pages 跑不了）。
 
 on:
   push:
     branches: [main]
+    paths:
+      - "09-网页版/**"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:
@@ -18,19 +20,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 组装静态站点
+        run: |
+          mkdir -p dist
+          cd "09-网页版"
+          cp -r index.html app.html privacy.html terms.html 404.html \
+                manifest.webmanifest sw.js assets ../dist/
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
   deploy:
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/configure-pages@v5
-
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: 08-设计壳/行迹
-
       - id: deployment
         uses: actions/deploy-pages@v4

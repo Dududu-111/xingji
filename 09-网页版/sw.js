@@ -1,5 +1,5 @@
 /* 行迹 · 离线缓存：先把壳装进缓存，之后网络优先、失败回缓存 */
-var CACHE = 'xingji-v5-1';
+var CACHE = 'xingji-v8-1';
 var ASSETS = [
   './',
   'index.html',
@@ -12,13 +12,18 @@ var ASSETS = [
   'assets/css/tokens.css',
   'assets/css/site.css',
   'assets/css/app.css',
+  'assets/css/ai.css',
   'assets/css/doc.css',
+  'assets/vendor/leaflet.css',
+  'assets/js/config.js',
+  'assets/js/boot.js',
   'assets/js/data.js',
   'assets/js/engine.js',
   'assets/js/store.js',
   'assets/js/app.js',
   'assets/js/site.js',
   'assets/js/pwa.js',
+  'assets/vendor/leaflet.js',
   'assets/img/favicon.svg'
 ];
 

@@ -213,6 +213,8 @@ node tools/check-keys.mjs     # 只打印脱敏前缀 + 是否可用
 
 ## 上线
 
-见 [DEPLOY.md](DEPLOY.md)：三条部署路线（国内云+备案 / 境外 PaaS / 静态托管）、服务器上的 Docker 与 Caddy 命令、三个合规风险、成本估算、上线后一周要盯的东西。
+学生预算优先看 [DEPLOY-GITHUB.md](DEPLOY-GITHUB.md)：Hugging Face Space、GitHub Pages + 免费后端、Oracle 永久免费机、Student Pack 额度，以及免费额度的坑。
+
+生产部署见 [DEPLOY.md](DEPLOY.md)：三条部署路线（国内云+备案 / 境外 PaaS / 静态托管）、服务器上的 Docker 与 Caddy 命令、三个合规风险、成本估算、上线后一周要盯的东西。
 
 服务端已经带上了上线要用的东西：`/healthz`、每 IP 每分钟 6 次的规划限流、并发上限、超时、安全头、gzip、SIGTERM 优雅退出。环境变量见 `server/.env.example`。
