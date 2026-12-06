@@ -246,9 +246,13 @@ XJ.ENGINE = (function () {
       out.push({ id: 'bus', ok: false, label: '末班车', detail: '没有返程段，需要自己补一段回校的车' });
     } else {
       var arrive = lastBack.start + lastBack.dur;
+      var lastBusM = String(lastBack.note || '').match(/末班\s*(\d{1,2}):(\d{2})/);
+      var lastBus = lastBusM ? (+lastBusM[1]) * 60 + (+lastBusM[2]) : null;
+      var caught = lastBus == null || lastBack.start <= lastBus;
       out.push({
-        id: 'bus', ok: arrive <= LAST_BUS_ARRIVE, label: '末班车',
-        detail: String(lastBack.note || '').replace(/[，,]\s*\d{1,2}:\d{2}\s*到校/g, '').replace(/^\s*[，,]/, '') + '，' + fromMin(arrive) + ' 到校'
+        id: 'bus', ok: arrive <= LAST_BUS_ARRIVE && caught, label: '末班车',
+        detail: (lastBus == null ? '' : '末班 ' + fromMin(lastBus) + '，我们 ' + fromMin(lastBack.start) + ' 上车，') +
+          fromMin(arrive) + ' 到校' + (caught ? '' : '（赶不上最后一班）')
       });
     }
 

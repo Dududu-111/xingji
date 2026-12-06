@@ -197,7 +197,12 @@
       });
       if (!res.ok || !res.body) {
         var j = await res.json().catch(function () { return {}; });
-        throw new Error(j.error || ('HTTP ' + res.status));
+        var msg = res.status === 429 ? '用得太频繁了，等一分钟再试'
+          : res.status === 400 ? (j.error || '这句话里没看出要去哪，补一句「南澳两天」这样的')
+          : res.status >= 500 ? '服务出了点问题，稍后再试'
+          : res.status === 401 || res.status === 403 ? '服务没配好，先别急着重试'
+          : (j.error || '没能连上，稍后再试');
+        throw new Error(msg);
       }
       var reader = res.body.getReader();
       var dec = new TextDecoder();

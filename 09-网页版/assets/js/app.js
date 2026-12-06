@@ -711,7 +711,7 @@
 
     return '<div class="view">' +
       '<div class="crumb"><a href="#/trip">' + esc(tripTitle(plan)) + '</a><span>/</span>导出</div>' +
-      (draftOn() ? '<div class="banner banner--warn"><span>有 ' + draftCount() + ' 处调整还没应用，导出的是已保存的版本。</span>' +
+      (draftOn() ? '<div class="banner banner--warn"><span>有 ' + draftCount() + ' 处调整还没应用。下面这版已经带上它们。</span>' +
         '<span class="banner__acts"><button class="btn btn--primary btn--sm" data-act="draft-apply">应用调整</button></span></div>' : '') +
       '<div class="pagehead"><div class="pagehead__t"><h1>发给同伴</h1>' +
       '<p>发长图、贴文本、导日历，或者发一个只读链接。都在本地生成。</p></div>' +
@@ -975,6 +975,7 @@
       host.innerHTML = '<h3>只读链接</h3><p>整份行程（包括你自己加的地点）编码写进网址，不经过服务器。对方打开是只读的，可以一键复制成自己的一份。</p>' +
         '<div class="linkbox"><input class="input" id="shareInput" readonly value="' + esc(S.shareUrl()) + '">' +
         '<button class="btn btn--primary btn--sm" data-act="copy-link">复制</button></div>' +
+        (draftOn() ? '<p class="mono-sm" style="color:var(--alert-deep)">链接只包含已应用的调整。要带上预览中的改动，先点上面「应用调整」。</p>' : '') +
         '<p class="mono-sm">链接可能较长，短链服务会把你的行程交给第三方，这里不做。</p>';
     }
   }
