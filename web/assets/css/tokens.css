@@ -314,3 +314,37 @@ hr { border: 0; height: 1px; background: var(--line); }
     --ink-4: #5A5A5F;
   }
 }
+
+
+/* ============================================================
+   7. 兼容层：说明页（privacy / terms / 404）沿用的旧变量与控件
+   说明页只引 tokens + doc，不引 site/app，所以这些要在这里
+   ============================================================ */
+:root {
+  --mx: clamp(20px, 5vw, 40px);   /* 说明页左右留白 */
+  --fog-50: #FFFFFF;
+  --fog-200: #F0F0F3;
+  --muted: #6E6E73;
+  --ink-soft: #424245;
+  --dim: #86868B;
+}
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 0 18px; border-radius: 999px;
+  border: 1px solid transparent; background: transparent; color: var(--ink);
+  font: 500 14px/1 var(--font); cursor: pointer; text-decoration: none;
+  transition: background .15s ease, border-color .15s ease, transform .15s ease;
+}
+.btn:active { transform: scale(.985); }
+.btn--primary { background: var(--ink); color: #fff; }
+.btn--primary:hover { background: #000; }
+.btn--ghost { border-color: var(--line-strong); color: var(--ink); }
+.btn--ghost:hover { background: var(--fog-200); }
+.btn--sm { min-height: 36px; padding: 0 14px; font-size: 13px; }
+
+.plate {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 9px; border: 1px solid var(--line-strong); border-radius: 6px;
+  font: 500 12px/1.4 var(--font-mono); color: var(--ink-2); text-decoration: none;
+}

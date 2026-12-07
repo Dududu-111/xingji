@@ -204,7 +204,10 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
       });
       if (!res.ok || !res.body) {
         var j = await res.json().catch(function () { return {}; });
-        var msg = res.status === 429 ? '用得太频繁了，等一分钟再试'
+        var ra = Number(res.headers.get('retry-after')) || 60;
+        var wait = ra >= 3600 ? Math.round(ra / 3600) + ' 小时' : Math.max(1, Math.round(ra / 60)) + ' 分钟';
+        var msg = j.code === 'QUOTA_EXCEEDED' ? '今天的排程额度用完了，' + wait + '后再来'
+          : res.status === 429 ? '用得太频繁了，' + wait + '后再试'
           : res.status === 400 ? (j.error || '这句话里没看出要去哪，补一句「南澳两天」这样的')
           : res.status >= 500 ? '服务出了点问题，稍后再试'
           : res.status === 401 || res.status === 403 ? '规划服务暂时不可用，稍后再试'

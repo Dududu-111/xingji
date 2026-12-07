@@ -295,9 +295,11 @@
 
     var chips = allPlaces().map(function (p) {
       var on = S.has(p.id);
-      return '<button type="button" class="qchip" data-add="' + p.id + '" aria-pressed="' + on + '" ' +
-        'data-f="' + [p.area, p.indoor ? 'indoor' : 'outdoor', p.cost ? 'paid' : 'free', (p.food ? 'food' : ''), (p.custom ? 'custom' : '')].join(' ') + '">' +
-        '<i class="qdot" data-a="' + p.area + '"></i>' + esc(p.name) + '<span>' + esc(p.tag) + '</span></button>';
+      var aid = /^[A-Za-z0-9_-]{1,24}$/.test(String(p.id)) ? p.id : '';
+      var area = ['nanao', 'chaozhou', 'shantou'].indexOf(p.area) >= 0 ? p.area : 'shantou';
+      return '<button type="button" class="qchip" data-add="' + esc(aid) + '" aria-pressed="' + on + '" ' +
+        'data-f="' + [area, p.indoor ? 'indoor' : 'outdoor', p.cost ? 'paid' : 'free', (p.food ? 'food' : ''), (p.custom ? 'custom' : '')].join(' ') + '">' +
+        '<i class="qdot" data-a="' + area + '"></i>' + esc(p.name) + '<span>' + esc(p.tag) + '</span></button>';
     }).join('');
 
     var n0 = t ? t.picks.length : 0;
@@ -401,7 +403,7 @@
     return '<div class="view">' +
       '<div class="crumb"><a href="#/plan">挑地点</a><span>/</span>' + (isNew ? '添加地点' : '修改地点') + '</div>' +
       '<div class="pagehead"><div class="pagehead__t"><h1>' + (isNew ? '添加地点' : esc(p.name)) + '</h1>' +
-      '<p>不在那 19 个里的地方也能排：填清楚在哪一片、大概玩多久、门票多少，它就会照着算。</p></div>' +
+      '<p>不在那 ' + allPlaces().length + ' 个里的地方也能排：填清楚在哪一片、大概玩多久、门票多少，它就会照着算。</p></div>' +
       '<div class="pagehead__acts"><a class="btn btn--ghost btn--sm" href="#/plan">取消</a></div></div>' +
       '<div class="card card--pad"><form id="placeForm" class="formgrid">' +
       '<label class="field field--wide"><span>名字</span><input class="input" name="name" required maxlength="24" value="' + esc(p ? p.name : '') + '" placeholder="比如：后宅菜市场"></label>' +
@@ -495,7 +497,7 @@
         '<span>你可以先看一遍；想自己改，点「复制到我的行程」。</span>' +
         '<div class="banner__acts">' +
         '<button class="btn btn--primary btn--sm" data-act="adopt">复制到我的行程</button>' +
-        '<a class="btn btn--ghost btn--sm" href="#/plan">去我的行程</a></div></div>';
+        '<a class="btn btn--ghost btn--sm" href="#/trips">去我的行程</a></div></div>';
     }
 
     var acts = readOnly ? '' :
@@ -1045,8 +1047,9 @@ var lastRoute = '';
     if (r.name === 's') {
       view.innerHTML = SHARE ? viewTrip(true) : brokenShare();
     } else if (r.name === 'ai') {
-    window.XJ.AI.mount();
-    chrome(plan);
+    if (window.XJ && window.XJ.AI) { window.XJ.AI.mount(); chrome(plan); return; }
+    view.innerHTML = '<div class="empty"><b>AI 规划没有加载</b><p>可能是离线或脚本被拦了。挑地点和改行程仍然可用。</p>' +
+      '<p><a class="btn btn--primary btn--sm" href="#/plan">去挑地点</a></p></div>';
     return;
   } else if (r.name === 'plan') view.innerHTML = viewPlan();
     else if (r.name === 'area') view.innerHTML = viewArea(r.arg);
@@ -1088,8 +1091,11 @@ var lastRoute = '';
     var key = cb.getAttribute('data-vis');
     var names = { money: '花销', people: '同行人数', checks: '出发前检查', notes: '地点说明' };
     S.setShareVis(key, cb.checked);
-    var ta = document.getElementById('shareText');
-    if (ta) ta.value = S.shareUrl();
+    var url = S.shareUrl();
+    ['shareText', 'shareInput'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.value = url;           // 复制按钮读的是 shareInput，两处都要更新
+    });
     toast('链接里' + (cb.checked ? '会显示' : '不显示') + '「' + (names[key] || key) + '」');
   });
 
@@ -1462,7 +1468,8 @@ var lastRoute = '';
     if (!q) return;
     var mp = q.match(/[?&]p=([^&]*)/);
     if (!mp) return;
-    var picks = decodeURIComponent(mp[1]).split(',').filter(function (id) { return !!S.place(id); });
+    var raw = ''; try { raw = decodeURIComponent(mp[1]); } catch (e) { raw = ''; }
+    var picks = raw.split(',').filter(function (id) { return /^[A-Za-z0-9_-]{1,24}$/.test(id) && !!S.place(id); });
     if (!picks.length) return;
     var mn = q.match(/[?&]n=(\d+)/);
     var mb = q.match(/[?&]b=(\d+)/);

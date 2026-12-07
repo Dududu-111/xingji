@@ -59,9 +59,10 @@ const SECURITY_HEADERS = {
   'x-frame-options': 'SAMEORIGIN',
   'referrer-policy': 'strict-origin-when-cross-origin',
   'permissions-policy': 'geolocation=(), microphone=(), camera=()',
+  'strict-transport-security': 'max-age=31536000; includeSubDomains',
   'content-security-policy':
     "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; " +
-    "script-src 'self'; connect-src 'self'; font-src 'self' data:; " +
+    "script-src 'self'; connect-src 'self'; font-src 'self' data:; object-src 'none'; " +
     "frame-ancestors 'self'; base-uri 'self'; form-action 'self'",
 };
 
@@ -98,13 +99,26 @@ async function readBody(req, limit = 200 * 1024) {
 /* ---------------- 限流：进程内令牌桶 ---------------- */
 const buckets = new Map();
 function clientIp(req) {
+  // Cloudflare 会覆盖客户端伪造的 cf-connecting-ip，是最可信的一层
+  const cf = String(req.headers['cf-connecting-ip'] || '').trim();
+  if (/^[0-9a-fA-F:.]{3,45}$/.test(cf)) return cf;
   if (TRUST_PROXY) {
-    // 反向代理用 $proxy_add_x_forwarded_for 时，真实客户端在最后；取最左会被伪造
+    // 一跳代理（Render / 自己的 nginx）：最左一段才是客户端；多跳由 XJ_TRUST_HOPS 指定
     const list = String(req.headers['x-forwarded-for'] || '').split(',').map((x) => x.trim()).filter(Boolean);
-    const last = list[list.length - 1];
-    if (last && /^[0-9a-fA-F:.]{3,45}$/.test(last)) return last;
+    const idx = Math.max(0, Math.min(list.length - 1, (CONFIG.trustHops || 1) - 1));
+    const ip = list[idx];
+    if (ip && /^[0-9a-fA-F:.]{3,45}$/.test(ip)) return ip;
   }
   return req.socket.remoteAddress || 'unknown';
+}
+
+/* 日志里不出现完整 URL（高德 key 在 query 上）与完整堆栈 */
+function errText(e) {
+  let m = String((e && e.message) || e || '');
+  m = m.replace(/key=[^&\s"']+/gi, 'key=***').replace(/https?:\/\/[^\s"']+/g, (u) => {
+    try { const x = new URL(u); return x.origin + x.pathname; } catch { return '[url]'; }
+  });
+  return m.slice(0, 300);
 }
 function takeToken(ip, perMinute) {
   const now = Date.now();
@@ -196,6 +210,7 @@ function planError(e) {
   if (code === 'NO_CANDIDATES') return { status: 400, error: '这一带没找到能排进日程的地点，换个说法试试' };
   if (code === 'NO_SCHEDULE') return { status: 400, error: '这几个地点排不进一天，去掉一个再试' };
   if (code === 'RATE') return { status: 429, error: '用得太频繁了，等一分钟再试' };
+  if (code === 'UNKNOWN_DESTINATION') return { status: 400, error: '这个城市还没接上数据源，换南澳、潮州、汕头试试，或者自己加地点' };
   if (code === 'CANCELLED') return { status: 499, error: '请求已取消' };
   return { status: 500, error: '服务出了点问题，稍后再试' };
 }
@@ -251,18 +266,13 @@ const server = http.createServer(async (req, res) => {
 
     if (p === '/api/plan' && req.method === 'POST') {
       if (!takeToken(ip, RATE_PLAN)) {
-        return send(res, 429, { error: '排得太快了，等一分钟再试' }, 'application/json; charset=utf-8', {
+        return send(res, 429, { code: 'RATE_LIMITED', error: '排得太快了，等一分钟再试' }, 'application/json; charset=utf-8', {
           'retry-after': '60',
         });
       }
       if (running >= MAX_CONCURRENT) {
-        return send(res, 503, { error: '正在排的行程有点多，过一会儿再试' }, 'application/json; charset=utf-8', {
+        return send(res, 503, { code: 'BUSY', error: '正在排的行程有点多，过一会儿再试' }, 'application/json; charset=utf-8', {
           'retry-after': '20',
-        });
-      }
-      if (!takeDailyQuota()) {
-        return send(res, 429, { error: '今天排得够多了，明天再来' }, 'application/json; charset=utf-8', {
-          'retry-after': '3600',
         });
       }
 
@@ -272,8 +282,22 @@ const server = http.createServer(async (req, res) => {
       const onClose = () => { if (!res.writableEnded) ac.abort(); };
       res.on('close', onClose);
       let body;
-      try { body = await readBody(req); } catch (e) { running -= 1; res.off('close', onClose); throw e; }
+      try { body = await readBody(req); } catch (e) {
+        running -= 1; res.off('close', onClose);
+        return send(res, 400, { code: 'BAD_BODY', error: '请求体不是合法 JSON' });
+      }
       const brief = String(body.brief || '').slice(0, 400);
+      // 先校验再扣额度：空请求和坏请求不该占掉全站当天的次数
+      if (brief.trim().length < 2) {
+        running -= 1; res.off('close', onClose);
+        return send(res, 400, { code: 'BAD_BRIEF', error: '写一句要去哪、几天、几个人' });
+      }
+      if (!takeDailyQuota()) {
+        running -= 1; res.off('close', onClose);
+        return send(res, 429, { code: 'QUOTA_EXCEEDED', error: '今天的排程额度用完了，明天再来' }, 'application/json; charset=utf-8', {
+          'retry-after': '3600',
+        });
+      }
       const chips = body.chips || {};
       const stream = (req.headers.accept || '').includes('text/event-stream');
 
@@ -285,7 +309,7 @@ const server = http.createServer(async (req, res) => {
           } catch (e) {
             if (e && e.code === 'CANCELLED') return;
             const pe = planError(e);
-            console.error('plan', (e && e.code) || '-', e && e.message);
+            console.error('plan', (e && e.code) || '-', errText(e));
             return send(res, pe.status, { error: pe.error });
           }
         }

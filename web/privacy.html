@@ -1,14 +1,12 @@
 <!DOCTYPE html>
-<style>/* finesse · register=brand+product · A=neutral-white+signal-green · B=condensed-display/neutral-body · C=split-hero+time-board · D=CSS-keyframes+IO · E=timetable/tear-ticket · SOUL=7 SPECTACLE=6 DENSITY=6 */</style>
 <html lang="zh-Hans" data-palette="white">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>隐私与数据 · 行迹</title>
-<meta name="description" content="行迹不收集数据：地点、行程、预算都存在你这台设备上。">
+<meta name="description" content="不需要账号，行程存在浏览器本地；只有用 AI 规划时，你写的那句话会发给本站服务端。">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/css/fonts.css">
 <link rel="stylesheet" href="assets/css/tokens.css">
 <link rel="stylesheet" href="assets/css/doc.css">
 </head>
@@ -18,18 +16,18 @@
   <div class="doc__tag"><a class="plate" href="index.html">← 行迹</a></div>
   <div class="doc__big">01</div>
   <h1>隐私与数据</h1>
-  <p class="doc__lede">这一页只说明一件事：你在这个站点里做的事，全部留在你的浏览器里。没有账号、没有埋点、没有第三方脚本。</p>
+  <p class="doc__lede">不用 AI 时，行程全部留在你的浏览器里。用 AI 规划时，只有你写的那句话、天数、人数、预算会发给本站服务端，再向几个公开数据源查询。没有账号、没有埋点、没有第三方脚本。</p>
 
   <h2>存在哪里</h2>
-  <p>你的行程（日期、人数、预算、挑中的地点、每个点位的微调）、你自己加的地点，都写在浏览器的 <span class="k">localStorage</span> 里，键名是 <span class="k">xingji.v2</span>（上一版 <span class="k">xingji.v1</span> 的数据会在首次打开时自动搬过来）。它就在这台设备上，清理站点数据会一起清掉，所以在「我的」里做了导出备份。</p>
+  <p>你的行程（日期、人数、预算、挑中的地点、每个点位的微调）、你自己加的地点，都写在浏览器的 <span class="k">localStorage</span> 里，键名是 <span class="k">xingji.v2</span>（上一版 <span class="k">xingji.v1</span> 的数据会在首次打开时自动搬过来）。另有三个小键：<span class="k">xingji.v2.probe</span> 只记一次「能不能写入」的探测；<span class="k">xingji.ai.queue</span> 只在断网重试时暂存你输入的那句话（最多 5 条）；编辑中的草稿存在标签页的 <span class="k">sessionStorage</span>（<span class="k">xingji.draft</span>），关掉标签页就没了。清理站点数据会一起清掉，所以在「设置」里做了导出备份。</p>
 
   <h2>会不会传出去</h2>
   <p>分两种情况。</p>
   <p><b>只挑地点、排时间、算花费</b>：全部在你的浏览器里算，不发任何请求，断网也能用。</p>
-  <p><b>用 AI 规划</b>：你写的那句话会发给本站自己的服务端（<code>/api/plan</code>），由它替你查询，见下一节。服务端不存你的行程，请求日志只留「时间、IP、耗时、是否成功」，用于排查故障和限流，不记录你写了什么。</p>
+  <p><b>用 AI 规划</b>：你写的那句话会发给本站自己的服务端（<code>/api/plan</code>），由它替你查询，见下一节。服务端不存你的行程。请求日志由托管平台（Render）保存，最多 7 天，字段是「时间、方法、路径、IP、耗时、状态码、错误摘要」，用于排查故障和限流；路径不含查询参数，服务端也不会把完整 URL 或密钥写进日志。</p>
 
   <h2>分享链接里有什么</h2>
-  <p>分享链接把整份行程（日期、人数、预算、点位、你自己加的地点的名字与价格、以及每个点位的微调）编码进网址的 <span class="k">#/s/…</span> 片段里，形如 <span class="k">app.html#/s/eyJ2IjoxLCJwaWNrcyI6W119</span>。片段不会发给服务器，也没有短链、没有后台记录；代价是链接比较长，而且任何拿到链接的人都能看到这份行程——只发给要去的人。</p>
+  <p>分享链接把整份行程（行程标题、日期、人数、预算、点位、你自己加的地点的名字、价格与你写的说明、以及每个点位的微调）编码进网址的 <span class="k">#/s/…</span> 片段里，形如 <span class="k">app.html#/s/eyJ2IjoxLCJwaWNrcyI6W119</span>。片段不会发给服务器，也没有短链、没有后台记录；代价是链接比较长，而且任何拿到链接的人都能解开、看到这份行程与其中的说明，只发给要去的人。导出页的四个开关会直接从链接里删掉对应字段（关掉「花销」就不带预算，关掉「地点说明」就不带备注），不只是隐藏。</p>
 <p>对方打开是只读的：不会覆盖他自己的数据。点「复制到我的行程」才会在他自己的设备上新建一份。</p>
 
   
@@ -39,10 +37,10 @@
     <li><b>Bing 搜索</b>：查点位门票、开放时间，取回摘要和链接（查询词里会有地名与点位名）。</li>
     <li><b>中央气象台 / itboy 接口</b>：拿未来几天该城市的预报。</li>
     <li><b>OSRM 路线服务</b>：算两点之间的真实车程。</li>
-    <li><b>OpenStreetMap 瓦片（OSM-FR）</b>：显示地图底图，浏览器直接向它请求。</li>
-    <li><b>可选</b>：配了高德 Key 会调高德 POI / 驾车；配了模型 Key 会把需求描述发给该模型服务。</li>
+    <li><b>高德瓦片</b>：AI 结果页的底图默认用它，不需要 Key，浏览器直接请求 <span class="k">*.is.autonavi.com</span>；连续失败时才换成 OpenStreetMap（OSM-FR）。</li>
+    <li><b>可选</b>：配了高德 Key 会再调高德 POI / 驾车；配了模型 Key 会把需求描述发给该模型服务（默认 DeepSeek，可换）。</li>
   </ul>
-  <p>这些请求里不包含你的账号（本站没有账号），但第三方能看到查询词和发起请求的服务器 IP。检索结果在服务端内存里缓存二十分钟，行程本身仍然只存在你浏览器的 <code>localStorage</code> 里。</p>
+  <p>这些请求里不包含你的账号（本站没有账号），但第三方能看到查询词和发起请求的服务器 IP。检索结果在服务端内存里缓存十分钟（天气与路线二十分钟），行程本身仍然只存在你浏览器的 <code>localStorage</code> 里。</p>
   <p>连不上服务时，AI 规划会直接告诉你「连不上规划服务」，不会假装算完了。</p>
 
   <h2>没有做的事</h2>

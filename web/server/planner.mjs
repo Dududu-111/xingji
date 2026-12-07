@@ -50,7 +50,7 @@ function dayMeta(iso) {
 
 /* ---------------------------------------------------------------- 1. 读需求 */
 
-export async function parseBrief(brief, chips = {}) {
+export async function parseBrief(brief, chips = {}, opts = {}) {
   const text = String(brief || '').trim();
   const out = {
     destination: chips.destination || '',
@@ -99,7 +99,7 @@ export async function parseBrief(brief, chips = {}) {
             '不确定的给空字符串或 0，不要编造。',
         },
         { role: 'user', content: text || '（用户没写字，只选了选项）' },
-      ], { temperature: 0.1, signal });
+      ], { temperature: 0.1, signal: opts.signal || AbortSignal.timeout(20000) });
       if (r && r.data) {
         const d = r.data;
         if (d.destination) out.destination = String(d.destination).replace(/市$/, '').trim();
@@ -408,7 +408,7 @@ function dayTheme(brief, d) {
   return `${names.join(' → ')}${rain}`;
 }
 
-async function explain(brief, days, log) {
+async function explain(brief, days, log, opts = {}) {
   if (!llmReady()) {
     days.forEach((d) => { d.theme = dayTheme(brief, d); });
     const names = days.flatMap((d) => d.rows.filter((r) => r.type === 'spot' && !r.food).map((r) => r.name));
@@ -430,7 +430,7 @@ async function explain(brief, days, log) {
             点位: d.rows.filter((x) => x.type === 'spot').map((x) => x.name),
           }))),
       },
-    ], { temperature: 0.6, maxTokens: 500, signal });
+    ], { temperature: 0.6, maxTokens: 500, signal: opts.signal || AbortSignal.timeout(20000) });
     const txt = (r && r.text) || '';
     const i = txt.indexOf('{'), j = txt.lastIndexOf('}');
     if (i >= 0 && j > i) {
@@ -457,7 +457,7 @@ export async function plan(briefText, chips, onLog = () => {}, opts = {}) {
   };
   const log = (m) => onLog(String(m));
   const t0 = Date.now();
-  const brief = await parseBrief(briefText, chips);
+  const brief = await parseBrief(briefText, chips, opts);
   checkpoint();
   log(`看懂需求：${brief.destination || '（没说去哪）'} · ${brief.days} 天 · ${brief.people} 人 · ${brief.pace}` +
     (brief.interests.length ? ' · 偏好 ' + brief.interests.join('/') : '') +
@@ -583,7 +583,7 @@ export async function plan(briefText, chips, onLog = () => {}, opts = {}) {
     dp.transit = dp.rows.reduce((x, r) => x + (r.type === 'transit' ? r.cost : 0), 0);
   }
 
-  const summary = await explain(brief, dayPlans, log);
+  const summary = await explain(brief, dayPlans, log, opts);
 
   const ticket = dayPlans.reduce((s, d) => s + d.ticket, 0);
   const transit = dayPlans.reduce((s, d) => s + d.transit, 0);

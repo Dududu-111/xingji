@@ -427,7 +427,13 @@ XJ.STORE = (function () {
     var t = current(); if (!t) return null;
     var custom = {};
     t.picks.forEach(function (id) { if (state.custom[id]) custom[id] = state.custom[id]; });
-    return { v: 2, name: t.name, date: t.date, people: t.people, budget: t.budget, picks: t.picks, custom: custom, overrides: t.overrides || {}, share: shareVis(t) };
+    var vis = shareVis(t);
+    var data = { v: 2, name: t.name, date: t.date, people: t.people, budget: t.budget, picks: t.picks, custom: custom, overrides: t.overrides || {}, share: vis };
+    // 关掉的字段要从载荷里删掉，而不是只在只读页隐藏：链接本身谁都能解开
+    if (vis.money === false) data.budget = null;
+    if (vis.people === false) data.people = null;
+    if (vis.notes === false) { Object.keys(data.custom).forEach(function (k) { delete data.custom[k].note; }); }
+    return data;
   }
 
   function sum(str) {
@@ -533,7 +539,19 @@ XJ.STORE = (function () {
     if (!data || !data.trips || !data.trips.length) throw new Error('这不是行迹的备份文件');
     var ids = {};
     var custom = data.custom || {};
-    Object.keys(custom).forEach(function (k) { if (custom[k] && custom[k].name) { state.custom[k] = custom[k]; ids[k] = true; } });
+    Object.keys(custom).forEach(function (k) {
+      var c = custom[k];
+      if (!c || !c.name || !/^[A-Za-z0-9_-]{1,24}$/.test(k)) return;
+      // 备份文件同样是外部输入：字段逐个收窄，别把整对象塞进渲染
+      state.custom[k] = {
+        id: k, custom: true,
+        name: String(c.name).slice(0, 24), tag: String(c.tag || '').slice(0, 6),
+        note: String(c.note || '').slice(0, 80),
+        area: ['nanao', 'chaozhou', 'shantou'].indexOf(String(c.area)) >= 0 ? String(c.area) : 'shantou',
+        dur: Number(c.dur) || 60, cost: Number(c.cost) || 0, indoor: !!c.indoor, food: !!c.food,
+      };
+      ids[k] = true;
+    });
     var added = 0;
     function sig(x) {
       return [x.name || '', x.date || '', (x.picks || []).slice().sort().join(',')].join('|');
@@ -543,7 +561,7 @@ XJ.STORE = (function () {
     data.trips.forEach(function (t) {
       if (!t || !t.picks) return;
       if (seen[sig(t)]) return;                    // 同一份导两次，不重复建
-      var nt = newTrip({ name: t.name, date: t.date, people: t.people, budget: t.budget, picks: t.picks.filter(function (id) { return !!place(id); }) });
+      var nt = newTrip({ name: String(t.name || '').slice(0, 40), date: t.date, people: t.people, budget: t.budget, picks: t.picks.filter(function (id) { return /^[A-Za-z0-9_-]{1,24}$/.test(id) && !!place(id); }) });
       nt.overrides = t.overrides || {};
       state.trips.push(nt);
       seen[sig(t)] = true;
