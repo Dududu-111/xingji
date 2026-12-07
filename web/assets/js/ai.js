@@ -191,6 +191,17 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
     $('#aiResult').hidden = true;
     logLine('开始：' + brief);
 
+    var wakeTimer = null;
+    var firstEvent = false;
+    function noteAlive() {
+      if (firstEvent) return;
+      firstEvent = true;
+      if (wakeTimer) { clearTimeout(wakeTimer); wakeTimer = null; }
+    }
+    wakeTimer = setTimeout(function () {
+      var h = document.getElementById('aiHint');
+      if (h && !firstEvent) h.textContent = '服务可能刚被唤醒，最多等一分钟…';
+    }, 8000);
     try {
       if (location.protocol === 'file:') {
         var h = await probe();
@@ -227,11 +238,12 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
         for (var i = 0; i < parts.length; i++) {
           var line = parts[i].split('\n').filter(function (l) { return l.indexOf('data:') === 0; })[0];
           if (!line) continue;
+          noteAlive();
           var ev;
           try { ev = JSON.parse(line.slice(5).trim()); } catch (e) { continue; }
           if (ev.type === 'log') logLine(ev.text, null, ev.t);
           else if (ev.type === 'done') result = ev.result || ev.data;
-          else if (ev.type === 'error') throw new Error(ev.message || ev.error || '没能排出来');
+          else if (ev.type === 'error') throw new Error((ev.message || ev.error || '没能排出来') + (ev.reqId ? '（编号 ' + ev.reqId + '）' : ''));
         }
       }
       if (!result) throw new Error('没有拿到结果');
@@ -243,6 +255,7 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
       renderResult(result);
       if (PENDING) { qdrop(PENDING); PENDING = null; }
     } catch (e) {
+      if (wakeTimer) { clearTimeout(wakeTimer); wakeTimer = null; }
       logLine('失败：' + e.message, 'bad');
       if (/Failed to fetch|NetworkError|network|连不上服务/.test(String(e.message))) {
         if (PENDING) { toast('还没连上，这句话先留着，联网后再试'); PENDING = null; }
@@ -335,6 +348,13 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
       (sources ? '<section class="card ai__sources"><h3>这次用到的资料来源</h3><ul>' + sources + '</ul></section>' : '');
 
     drawMap(plan);
+    var mnote = document.querySelector('.ai__mapnote');
+    if (mnote) {
+      var onOsm = document.querySelector('#aiMap .leaflet-container');
+      mnote.textContent = onOsm
+        ? '地图 © OpenStreetMap 贡献者 · 点开标记可以看时间'
+        : '地图 © 高德地图 · 点开标记可以看时间';
+    }
     $('#aiSave').addEventListener('click', function () {
       var host2 = document.querySelector('.aires__actions');
       if (!host2 || document.querySelector('.aiconfirm')) return;   // 一次只挂一个确认框

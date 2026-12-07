@@ -28,13 +28,15 @@ const ROOT = path.resolve(here, '..');
 const HOST = CONFIG.host;
 const TRUST_PROXY = CONFIG.trustProxy;
 const RATE_PLAN = CONFIG.ratePlan;
-const RATE_IO = 30;   // 搜索、天气等辅助接口，每分钟每 IP 30 次
+const RATE_IO = 10;   // 搜索、天气等辅助接口，每分钟每 IP 10 次
 /* 前后端分开部署时，把前端域名写进来，逗号分隔；* 表示都放行（不推荐） */
 const CORS = CONFIG.cors.filter((o) => {
   if (o === '*') { console.warn('[xingji] XJ_CORS=* 已忽略：请写具体来源，例如 https://name.github.io'); return false; }
   return /^https?:\/\//.test(o);
 });
 const MAX_CONCURRENT = CONFIG.maxConcurrent;
+/* 单次规划的硬上限：必须小于 Cloudflare 的 100 秒，否则用户只会看到 524 */
+const PLAN_DEADLINE = Number(process.env.XJ_PLAN_DEADLINE_MS || 75000);
 const STARTED = Date.now();
 
 const MIME = {
@@ -212,6 +214,7 @@ function planError(e) {
   if (code === 'RATE') return { status: 429, error: '用得太频繁了，等一分钟再试' };
   if (code === 'UNKNOWN_DESTINATION') return { status: 400, error: '这个城市还没接上数据源，换南澳、潮州、汕头试试，或者自己加地点' };
   if (code === 'CANCELLED') return { status: 499, error: '请求已取消' };
+  if (code === 'TIMEOUT') return { status: 504, error: '这次排得太久了，再试一次（多半是刚唤醒服务）' };
   return { status: 500, error: '服务出了点问题，稍后再试' };
 }
 
@@ -265,6 +268,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (p === '/api/plan' && req.method === 'POST') {
+      const reqId = Math.random().toString(36).slice(2, 8);
       if (!takeToken(ip, RATE_PLAN)) {
         return send(res, 429, { code: 'RATE_LIMITED', error: '排得太快了，等一分钟再试' }, 'application/json; charset=utf-8', {
           'retry-after': '60',
@@ -302,15 +306,17 @@ const server = http.createServer(async (req, res) => {
       const stream = (req.headers.accept || '').includes('text/event-stream');
 
       try {
+        const sig = AbortSignal.any([ac.signal, AbortSignal.timeout(PLAN_DEADLINE)]);
         if (!stream) {
           try {
-            const result = await plan(brief, chips, () => {}, { signal: ac.signal });
+            const result = await plan(brief, chips, () => {}, { signal: sig });
             return send(res, 200, result);
           } catch (e) {
-            if (e && e.code === 'CANCELLED') return;
+            if (ac.signal.aborted) return;
+            if (e && (e.name === 'AbortError' || e.code === 'ABORT_ERR')) e.code = 'TIMEOUT';
             const pe = planError(e);
-            console.error('plan', (e && e.code) || '-', errText(e));
-            return send(res, pe.status, { error: pe.error });
+            console.error(JSON.stringify({ ev: 'plan.fail', reqId, code: (e && e.code) || '-', ms: Date.now() - t0, err: errText(e) }));
+            return send(res, pe.status, { code: (e && e.code) || 'ERROR', error: pe.error, reqId });
           }
         }
 
@@ -322,23 +328,42 @@ const server = http.createServer(async (req, res) => {
           ...SECURITY_HEADERS,
         });
         const pt0 = Date.now();
+        let timedOut = false;
+        // 心跳：冷启动阶段浏览器与服务商都可能掐断空闲连接
+        const hb = setInterval(() => {
+          if (!res.writableEnded && !res.destroyed) { try { res.write(': ping\n\n'); } catch (e) { /* 连接已断 */ } }
+        }, 10000);
+        const kill = setTimeout(() => {
+          if (res.writableEnded || res.destroyed) return;
+          timedOut = true;
+          try {
+            res.write('data: ' + JSON.stringify({ type: 'error', code: 'TIMEOUT', reqId, message: '这次排得太久了，再试一次（多半是刚唤醒服务）' }) + '\n\n');
+          } catch (e) { /* 忽略 */ }
+          try { res.end(); } catch (e) { /* 忽略 */ }
+          ac.abort();
+        }, PLAN_DEADLINE);
+        const clearTimers = () => { clearInterval(hb); clearTimeout(kill); };
         const log = (text) => {
           if (!res.destroyed) res.write('data: ' + JSON.stringify({ type: 'log', text, t: Date.now() - pt0 }) + '\n\n');
         };
         try {
-          const result = await plan(brief, chips, log, { signal: ac.signal });
+          const result = await plan(brief, chips, log, { signal: sig });
           log('排好了，用时 ' + ((Date.now() - pt0) / 1000).toFixed(1) + ' 秒');
           res.write('data: ' + JSON.stringify({ type: 'done', result }) + '\n\n');
         } catch (e) {
+          if (timedOut) return;                       // 已经写过 TIMEOUT，别再发一条
           if (e && e.code === 'CANCELLED') {
-            console.log('客户端断开，已取消');
+            console.log(JSON.stringify({ ev: 'plan.cancel', reqId }));
             return;
           }
+          if (e && (e.name === 'AbortError' || e.code === 'ABORT_ERR')) e.code = 'TIMEOUT';
           const pe = planError(e);
-          console.error('plan', (e && e.code) || '-', e && e.message);
+          console.error(JSON.stringify({ ev: 'plan.fail', reqId, code: (e && e.code) || '-', ms: Date.now() - pt0, err: errText(e) }));
           if (!res.destroyed) {
-            res.write('data: ' + JSON.stringify({ type: 'error', message: pe.error, code: (e && e.code) || null }) + '\n\n');
+            res.write('data: ' + JSON.stringify({ type: 'error', message: pe.error, code: (e && e.code) || null, reqId }) + '\n\n');
           }
+        } finally {
+          clearTimers();
         }
         return res.end();
       } finally {

@@ -157,7 +157,7 @@ xingji.example.com {
 ## 6. 上线后第一周
 
 - 看日志：`docker logs -f xingji`，每个 `/api/*` 请求都有一行「状态码 方法 路径 耗时 IP」，429/503 一多就说明限流太小或有人在刷。
-- 加一个免费 uptime 监控（UptimeRobot 之类）盯 `/healthz`。
+- **不要**用 UptimeRobot 之类的常驻探活：Render 免费实例每月 750 小时，一个每 5 分钟的监控会把它跑成满额，同时消耗 5GB 带宽。演示前自己打开一次预热即可；确实要监控，就改成每天一次、只在大活动前临时开。
 - 备份：数据都在用户浏览器里，服务端没有用户数据要备。要备的是 `.env.local` 和地点库 `server/data/*.json`。
 - 回滚：镜像打 tag（`xingji:1`、`xingji:2`），出问题 `docker run` 回上一个 tag，30 秒内完成。
 
@@ -182,3 +182,15 @@ xingji.example.com {
 - **每日总额度**：`XJ_DAILY_PLANS`（默认 120，全站合计，进程重启归零）。到顶会回 429「今天排得够多了，明天再来」，防止演示站被人刷模型。
 - **关页面即停**：浏览器断开后服务端会取消上游请求，日志里出现「客户端断开，已取消」，不会继续烧 token。
 - **健康检查只回答进程活着**：`/healthz` 与 `/api/health` 都只回 `{"ok":true}`；上游（高德/模型）是否可用不对外暴露，也不假装健康。
+
+## 密钥轮换（Key 泄露或例行更换）
+
+三个 Key 都在服务端环境变量里，前端拿不到。轮换步骤：
+
+1. 去对应平台新建一个 Key，先不要删旧的。
+2. Render Dashboard → 服务 → Environment → 改 `XJ_AMAP_KEY` / `XJ_LLM_KEY` / `XJ_LLM_BASE_URL`，保存后会自动重启。
+3. 本地跑一次 `npm run server` 和一次 AI 规划，确认新 Key 生效（看日志有没有 `llm.ok`）。
+4. 确认没问题后再停用旧 Key。
+5. 仓库里永远不要提交 `.env.local`（已在 `.gitignore`）；如果误提交，先撤销 Key 再清历史。
+
+涉及 Key：`XJ_AMAP_KEY`（高德 Web 服务，可换）、`XJ_LLM_KEY`（模型），以及可选的 `XJ_SEARCH_*`（目前不需要）。
