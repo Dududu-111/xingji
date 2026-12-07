@@ -331,7 +331,7 @@
       '</div>' +
       '<div class="quick__wrap" id="quickWrap">' + chips + '</div>' +
       '<p class="mono-sm quick__none" id="quickNone" hidden>没有符合条件的地点。</p></div>' +
-      '<p class="mono-sm" style="margin-top:22px">' + allPlaces().length + ' 个地点 · 3 个地方 · 10 条车程 · 都存在这台设备上</p>' +
+      '<p class="mono-sm" style="margin-top:22px">' + allPlaces().length + ' 个地点 · 3 个地方 · 10 条车程</p>' +
       '</div>';
   }
 
@@ -401,7 +401,7 @@
     return '<div class="view">' +
       '<div class="crumb"><a href="#/plan">挑地点</a><span>/</span>' + (isNew ? '添加地点' : '修改地点') + '</div>' +
       '<div class="pagehead"><div class="pagehead__t"><h1>' + (isNew ? '添加地点' : esc(p.name)) + '</h1>' +
-      '<p>不在那 15 个里的地方也能排：填清楚在哪一片、大概玩多久、门票多少，它就会照着算。</p></div>' +
+      '<p>不在那 19 个里的地方也能排：填清楚在哪一片、大概玩多久、门票多少，它就会照着算。</p></div>' +
       '<div class="pagehead__acts"><a class="btn btn--ghost btn--sm" href="#/plan">取消</a></div></div>' +
       '<div class="card card--pad"><form id="placeForm" class="formgrid">' +
       '<label class="field field--wide"><span>名字</span><input class="input" name="name" required maxlength="24" value="' + esc(p ? p.name : '') + '" placeholder="比如：后宅菜市场"></label>' +
@@ -416,7 +416,7 @@
       '<button class="btn btn--primary btn--sm" type="submit">' + (isNew ? '加入行程' : '保存') + '</button>' +
       (isNew ? '' : '<button class="btn btn--ghost btn--sm" type="button" data-act="del-place" data-v="' + p.id + '">删除地点</button>') +
       '</div></form></div>' +
-      '<p class="mono-sm" style="margin-top:12px">只存在这台设备上；想带回自己的行程，用「我的 → 导出备份」。</p>' +
+      '<p class="mono-sm" style="margin-top:12px">想带到别的设备上，用「设置 → 导出备份」。</p>' +
       '</div>';
   }
 
@@ -425,8 +425,8 @@
     var plan = planFor();
     if (!plan) {
       return '<div class="view"><div class="pagehead"><div class="pagehead__t"><h1>还没有行程</h1>' +
-        '<p>先去挑几个地点。没有地点，排程引擎没有东西可算。</p></div></div>' +
-        '<div class="empty"><b>空行程</b><p>选 3 个同片区的地点，就能排出一天。</p>' +
+        '<p>先去挑几个地点，凑够三个就能排出一天。</p></div></div>' +
+        '<div class="empty"><b>空行程</b><p>选 3 个同片区的地点，行迹会把时间、车程和花费一起算好。</p>' +
         '<a class="btn btn--primary btn--sm" href="#/plan">去挑地点</a></div></div>';
     }
 
@@ -491,8 +491,8 @@
 
     var banner = '';
     if (readOnly && SHARE) {
-      banner = '<div class="banner"><b>这是别人分享给你的一份行程。</b>' +
-        '<span>只读，不会覆盖你自己的数据。</span>' +
+      banner = '<div class="banner"><b>这是同伴分享给你的一份行程。</b>' +
+        '<span>你可以先看一遍；想自己改，点「复制到我的行程」。</span>' +
         '<div class="banner__acts">' +
         '<button class="btn btn--primary btn--sm" data-act="adopt">复制到我的行程</button>' +
         '<a class="btn btn--ghost btn--sm" href="#/plan">去我的行程</a></div></div>';
@@ -500,7 +500,7 @@
 
     var acts = readOnly ? '' :
       '<div class="pagehead__acts">' +
-      '<button class="btn btn--primary btn--sm" data-act="edit-name">改名</button>' +
+      '<button class="btn btn--ghost btn--sm" data-act="edit-name">改名</button>' +
       '<button class="btn btn--ghost btn--sm" data-act="share">分享</button>' +
       '<a class="btn btn--ghost btn--sm" href="#/export">导出</a>' +
       '<button class="btn btn--ghost btn--sm" data-act="print">打印</button>' +
@@ -513,7 +513,7 @@
       '<button type="button" data-act="people" data-v="-1" aria-label="减一个人">−</button><span>' + plan.people + '</span>' +
       '<button type="button" data-act="people" data-v="1" aria-label="加一个人">+</button></div></div>' +
       '<label class="field"><span>人均预算</span><input class="input" type="number" id="tripBudget" min="100" max="3000" step="50" value="' + plan.budget + '"></label>' +
-      '<div class="tripctl__hint">改完立刻重算。</div>' +
+      '<div class="tripctl__hint">改哪一项，时间、费用和末班车都会跟着重算。</div>' +
       '</div>';
 
     var printRows = plan.days.map(function (d, i) {
@@ -548,15 +548,16 @@
       '</div></div>' : '') +
 
       (can.checks ? '<div class="card card--pad" style="margin-top:14px">' +
-      '<div class="row-between" style="margin-bottom:4px"><b style="font-size:13px">' + plan.checks.filter(function (c) { return c.ok; }).length + ' 项检查通过' + (plan.checks.some(function (c) { return !c.ok; }) ? ' · ' + plan.checks.filter(function (c) { return !c.ok; }).length + ' 项要注意' : '') + '</b>' +
-      '<span class="mono-sm">' + (plan.checks.every(function (c) { return c.ok; }) ? '可以直接出发' : '逐项检查') + '</span></div>' +
+      '<div class="row-between" style="margin-bottom:4px"><b style="font-size:13px">出发前的检查</b>' +
+      '<span class="mono-sm">' + plan.checks.filter(function (c) { return c.ok; }).length + ' 项通过' +
+      (plan.checks.some(function (c) { return !c.ok; }) ? ' · ' + plan.checks.filter(function (c) { return !c.ok; }).length + ' 项要注意' : '') + '</span></div>' +
       '<div class="checks">' + checks + '</div></div>' : '') +
 
       (swap ? '<div class="card card--pad" style="margin-top:14px">' + swap + '</div>' : '') +
       '<div class="row-between" style="margin:22px 0 6px"><h2 style="font-size:15px;font-weight:500">行程</h2>' +
       '<span class="mono-sm">' + plan.days.length + ' 天 · ' + plan.days.reduce(function (n, d) { return n + d.rows.filter(function (r) { return r.type === 'spot'; }).length; }, 0) + ' 个地点</span></div>' +
       '<div class="days">' + days + '</div>' +
-      (can.checks ? '<p class="mono-sm" style="margin-top:14px">' + esc(bind.text) + '。改一个地点，只重算受影响的那天。</p>' : '') +
+      (can.checks ? '<p class="mono-sm" style="margin-top:14px">' + esc(bind.text) + '。改一个地点，受影响的那天会重新算一遍。</p>' : '') +
       '<div class="printonly">' + printRows +
       '<p class="pfoot">人均 ' + money(plan.per) + ' · ' + plan.people + ' 人合计 ' + money(plan.total) +
       ' · ' + esc(bind.text) + '</p></div>' +
@@ -683,13 +684,12 @@
     return '<div class="view">' +
       '<div class="crumb"><a href="#/trip">' + esc(tripTitle(plan)) + '</a><span>/</span>预算</div>' +
       '<div class="pagehead"><div class="pagehead__t"><h1>钱花在哪</h1>' +
-      '<p>按单人算。人数与总预算改了，数字立刻重算。</p></div></div>' +
+      '<p>按一个人算。人数和预算改了，下面的数字立刻跟着变。</p></div></div>' +
       '<div class="card card--pad">' +
       '<div class="money"><span class="money__per">' + money(plan.per) + '<small>/ 人</small></span>' +
       '<span class="money__r"><span>预算 ' + money(plan.budget) + '</span><b>' + (plan.per <= plan.budget ? '还剩 ' + money(plan.budget - plan.per) : '超了 ' + money(plan.per - plan.budget)) + '</b></span></div>' +
       '<div class="bl" style="margin-top:18px">' + bars + '</div>' +
-      '<p class="mono-sm" style="margin-top:12px">横条是这一项在人均花费里占的份额，不是预算占比。</p>' +
-      '<hr class="hr">' +
+      '<p class="mono-sm" style="margin-top:12px">横条是这一项在人均花费里占的份额，不是预算占比。</p>' +      '<hr class="hr">' +
       '<div class="dl"><div><b>' + plan.people + ' 人</b>同行人数</div><div><b>' + money(plan.total) + '</b>合计要带</div>' +
       '<div><b>' + money(plan.budget * plan.people) + '</b>总预算</div></div>' +
       '</div>' +
@@ -703,7 +703,7 @@
       '<div class="field" style="flex:0 0 auto"><label>人数</label><div class="stepper">' +
       '<button type="button" data-act="people" data-v="-1" aria-label="减一个人">−</button><span>' + plan.people + '</span>' +
       '<button type="button" data-act="people" data-v="1" aria-label="加一个人">+</button></div></div></div>' +
-      '<p class="mono-sm" style="margin-top:10px">车费按单人公交计，不含打车；过夜按岛上 55 元一晚。</p>' +
+      '<p class="mono-sm" style="margin-top:10px">车费按单人公交算，不含打车；过夜按岛上 55 元一晚。</p>' +
       '</div></div>';
   }
 
@@ -719,7 +719,7 @@
       (draftOn() ? '<div class="banner banner--warn"><span>有 ' + draftCount() + ' 处调整还没应用。下面这版已经带上它们。</span>' +
         '<span class="banner__acts"><button class="btn btn--primary btn--sm" data-act="draft-apply">应用调整</button></span></div>' : '') +
       '<div class="pagehead"><div class="pagehead__t"><h1>发给同伴</h1>' +
-      '<p>发长图、贴文本、导日历，或者发一个只读链接。都在本地生成。</p></div>' +
+      '<p>选一种形式：长图适合发群，日历能进手机提醒，链接方便对方直接看。</p></div>' +
       '<div class="pagehead__acts"><button class="btn btn--ghost btn--sm" data-act="print">打印这份</button></div></div>' +
       (SHARE ? '' : shareVisCard()) +
       '<div class="tabs" role="tablist" aria-label="导出格式">' +
@@ -746,9 +746,9 @@
         '><span class="switch__track"><i></i></span><span class="switch__t">' + label + '</span></label>';
     }
     return '<div class="card card--pad viscard">' +
-      '<div class="viscard__h"><b>分享链接里显示什么</b><span class="mono-sm">只影响分享链接。长图和日历始终完整。</span></div>' +
+      '<div class="viscard__h"><b>分享链接里显示什么</b><span class="mono-sm">只影响链接；长图和日历始终是完整的。</span></div>' +
       '<div class="visrow">' + one('money', '花销') + one('people', '同行人数') +
-      one('checks', '出发前校验') + one('notes', '地点说明') + '</div></div>';
+      one('checks', '出发前检查') + one('notes', '地点说明') + '</div></div>';
   }
 
   /* ---------------- 我的行程 ---------------- */
@@ -777,10 +777,10 @@
     }
 
     return '<div class="view"><div class="pagehead"><div class="pagehead__t"><h1>我的行程</h1>' +
-      '<p>每一份都是独立的：自己的日期、人数、预算和地点清单。存在这台设备上。</p></div>' +
+      '<p>每一份都是独立的：自己的日期、人数、预算和地点清单。随时可以复制一份改着试。</p></div>' +
       '<div class="pagehead__acts"><a class="btn btn--ghost btn--sm" href="#/me">备份</a></div></div>' +
       '<div class="card card--pad newtrip">' +
-      '<div class="row-between" style="margin-bottom:10px"><b style="font-size:13px">新建行程</b><span class="mono-sm">以后也能改</span></div>' +
+      '<div class="row-between" style="margin-bottom:10px"><b style="font-size:13px">新建行程</b><span class="mono-sm">建好以后也能改</span></div>' +
       '<form id="newTripForm" class="tripform">' +
       '<label class="field"><span>名称（可不填）</span><input class="input" name="name" maxlength="40" placeholder="周末两日"></label>' +
       '<label class="field"><span>出发日期</span><input class="input" type="date" name="date" value="' + today() + '"></label>' +
@@ -797,13 +797,13 @@
     var customN = Object.keys(S.state.custom || {}).length;
     var ok = S.storageOK();
     return '<div class="view"><div class="pagehead"><div class="pagehead__t"><h1>设置</h1>' +
-      '<p>行程都在你自己这台设备上，不需要注册。</p></div></div>' +
+      '<p>行程默认存在这台设备上，打开就能接着排。要换设备，先导出一份备份。</p></div></div>' +
       (ok ? '' : '<div class="banner banner--warn"><b>这个浏览器存不了数据。</b><span>可能是无痕模式或存储已满。调整只在当前这一页有效，建议先导出备份。</span></div>') +
       '<div class="card card--pad"><div class="dl">' +
       '<div><b>' + tripsN + ' 份</b>行程</div>' +
       '<div><b>' + (t ? t.picks.length : 0) + ' 个</b>已选地点</div>' +
-      '<div><b>' + customN + ' 个</b>你自己加的</div>' +
-      '<div><b>存在本机</b>不用注册</div>' +
+      '<div><b>' + customN + ' 个</b>你自己加的地点</div>' +
+      '<div><b>' + (t ? money(t.budget) : '—') + '</b>人均预算</div>' +
       '</div><hr class="hr">' +
       '<div class="row-between"><div class="field" style="flex:0 0 200px"><label for="bud2">人均预算</label>' +
       '<input class="input" id="bud2" type="number" min="100" max="3000" step="50" value="' + (t ? t.budget : 400) + '"></div>' +
@@ -813,19 +813,19 @@
       '</div>' +
       '<div class="card card--pad" style="margin-top:14px">' +
       '<b style="font-size:13px">备份与迁移</b>' +
-      '<p style="font-size:12.5px;color:var(--muted);margin-top:6px">导出成文件，换设备时导入。行程和你加的地点都在里面。</p>' +
+      '<p style="font-size:12.5px;color:var(--ink-3);margin-top:6px">导出成一个文件，换设备时再导入。行程和你自己加的地点都在里面。</p>' +
       '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">' +
       '<button class="btn btn--ghost btn--sm" data-act="export-json">导出备份</button>' +
-      '<label class="btn btn--ghost btn--sm" style="cursor:pointer">导入<input type="file" id="importFile" accept="application/json,.json" hidden></label>' +
+      '<label class="btn btn--ghost btn--sm" style="cursor:pointer">导入备份<input type="file" id="importFile" accept="application/json,.json" hidden></label>' +
       '<button class="btn btn--ghost btn--sm" data-act="reset">清空全部数据</button>' +
       '</div></div>' +
       '<div class="card card--pad" style="margin-top:14px">' +
-      '<b style="font-size:13px">数据存在哪</b>' +
-      '<p style="font-size:12.5px;color:var(--muted);margin-top:6px">行程、地点、预算都存在你自己的浏览器里，不需要注册。清浏览器数据会一起删掉，重要行程记得导出备份。</p>' +
+      '<b style="font-size:13px">行程存在哪儿</b>' +
+      '<p style="font-size:12.5px;color:var(--ink-3);margin-top:6px">行程、地点和预算都保存在这台设备的浏览器里，所以不用注册也能用。清理浏览器数据会一并删掉，重要的行程记得先导出备份。</p>' +
       '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">' +
       '<a class="btn btn--ghost btn--sm" href="privacy.html">隐私说明</a>' +
       '<a class="btn btn--ghost btn--sm" href="terms.html">使用说明</a>' +
-      '<a class="btn btn--ghost btn--sm" href="index.html">回到官网</a>' +
+      '<a class="btn btn--ghost btn--sm" href="index.html">回到首页</a>' +
       '</div></div></div>';
   }
 
@@ -837,9 +837,9 @@
     var W = cv.width, H = cv.height, P = 64, CW = W - P * 2;
     var INK = '#14181A', SOFT = '#5A6367', DIM = '#707A7E', LINE = 'rgba(20,24,26,.12)';
     function font(weight, size, family) { return weight + ' ' + size + 'px ' + family; }
-    function mono(w, s) { return font(w, s, '"JX Mono"'); }
-    function disp(s) { return font(400, s, '"JX Display"'); }
-    function body(s) { return font(400, s, '"PingFang SC","Microsoft YaHei",sans-serif'); }
+    function mono(w, s) { return font(w, s, '"SF Mono", ui-monospace, Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace'); }
+    function disp(s) { return font(600, s, '-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif'); }
+    function body(s) { return font(400, s, '-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif'); }
 
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, W, H);
@@ -965,23 +965,22 @@
     if (!host || !plan) return;
     var text = E.textPlan(plan);
     if (tab === 'img') {
-      host.innerHTML = '<h3>2:3 长图</h3><p>900×1350，存下来直接发群。地点多的时候，一张图最多排 8 段。</p>' +
-        '<button class="btn btn--primary btn--sm" data-act="dl-png">下载 PNG</button>' +
-        '<p class="mono-sm">在本地生成，不经过服务器。</p>';
+      host.innerHTML = '<h3>长图</h3><p>2:3 竖版，存下来直接发群。地点多的时候，一张图最多排 8 段。</p>' +
+        '<button class="btn btn--primary btn--sm" data-act="dl-png">下载图片</button>';
     } else if (tab === 'txt') {
       host.innerHTML = '<h3>纯文本</h3><p>粘到微信、备忘录都行，一行一段。</p>' +
         '<button class="btn btn--primary btn--sm" data-act="copy-text">复制全文</button>' +
-        '<pre class="code" style="margin-top:10px">' + esc(text) + '</pre>';
+        '<pre class="code">' + esc(text) + '</pre>';
     } else if (tab === 'ics') {
-      host.innerHTML = '<h3>日历文件</h3><p>.ics 导进手机日历，每个地点一个事件，时间是排好的。</p>' +
-        '<button class="btn btn--primary btn--sm" data-act="dl-ics">下载 .ics</button>' +
-        '<pre class="code" style="margin-top:10px">' + esc(E.ics(plan).split('\r\n').slice(0, 14).join('\n')) + '\n…</pre>';
+      host.innerHTML = '<h3>日历文件</h3><p>导进手机日历，每个地点一个提醒，时间就是排好的时间。</p>' +
+        '<button class="btn btn--primary btn--sm" data-act="dl-ics">下载日历文件</button>' +
+        '<pre class="code">' + esc(E.ics(plan).split('\r\n').slice(0, 14).join('\n')) + '\n…</pre>';
     } else {
-      host.innerHTML = '<h3>只读链接</h3><p>整份行程（包括你自己加的地点）编码写进网址，不经过服务器。对方打开是只读的，可以一键复制成自己的一份。</p>' +
+      host.innerHTML = '<h3>只读链接</h3><p>整份行程（包括你自己加的地点）都写进网址里，对方打开就能看；想自己改，点一下就能复制成他的一份。</p>' +
         '<div class="linkbox"><input class="input" id="shareInput" readonly value="' + esc(S.shareUrl()) + '">' +
         '<button class="btn btn--primary btn--sm" data-act="copy-link">复制</button></div>' +
-        (draftOn() ? '<p class="mono-sm" style="color:var(--alert-deep)">链接只包含已应用的调整。要带上预览中的改动，先点上面「应用调整」。</p>' : '') +
-        '<p class="mono-sm">链接可能较长，短链服务会把你的行程交给第三方，这里不做。</p>';
+        (draftOn() ? '<p class="mono-sm" style="color:var(--alert-deep)">链接里还是应用调整之前的版本。要带上预览中的改动，先点上面「应用调整」。</p>' : '') +
+        '<p class="mono-sm">链接会比较长。拿到的人都能看到这份行程，介意的话用长图或日历。</p>';
     }
   }
 
@@ -1087,11 +1086,11 @@ var lastRoute = '';
     var cb = e.target.closest('[data-vis]');
     if (!cb) return;
     var key = cb.getAttribute('data-vis');
-    var names = { money: '花销', people: '同行人数', checks: '校验', notes: '说明' };
+    var names = { money: '花销', people: '同行人数', checks: '出发前检查', notes: '地点说明' };
     S.setShareVis(key, cb.checked);
     var ta = document.getElementById('shareText');
     if (ta) ta.value = S.shareUrl();
-    toast('分享里' + (cb.checked ? '显示' : '隐藏') + '「' + (names[key] || key) + '」');
+    toast('链接里' + (cb.checked ? '会显示' : '不显示') + '「' + (names[key] || key) + '」');
   });
 
   /* 分天拖拽：把点位拖到另一天 */

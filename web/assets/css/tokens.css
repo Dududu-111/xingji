@@ -1,126 +1,250 @@
-/* finesse · register=brand+product · A=neutral-white+signal-green · B=condensed-display/neutral-body · C=split-hero+time-board · D=CSS-keyframes+IO · E=timetable/tear-ticket
- * SOUL=7 SPECTACLE=6 DENSITY=6 · 站台时刻表 / 车票与线路图 的材质，不用纸卡、不用印章、不用手绘抖动
+/* 行迹 · 设计令牌
+ * 一套自洽的变量：色彩 / 字体 / 字号 / 间距 / 圆角 / 阴影 / 动效。
+ * 之前 v5→v7 三轮覆盖叠在同一个文件里，同一个角色被改了三次；这里合并成一份。
+ *
+ * 隐喻仍然是「站台时刻表」：靠对齐、字重和发丝线成立，不靠贴图材质。
+ * 强调色只有一个（信号绿），只用于状态、焦点、价格与「现在该点的那个按钮」。
  */
 
-/* 字体面在 assets/css/fonts.css（tools/subset_fonts.py 生成，data URI 内嵌），必须先于本文件加载。 */
-
+/* ============================================================
+   1. 色彩
+   ============================================================ */
 :root {
-  /* 中性色：向海绿偏一点，绝不纯白纯黑 */
-  --fog-50: #F6F7F1;      /* 卡片面 */
-  --fog-100: #EDF0E7;     /* 页面底 */
-  --fog-150: #E4E9DE;
-  --fog-200: #D8DFD1;
-  --fog-300: #C3CEBF;
-  --ink-950: #08120E;
-  --ink-900: #0C1512;     /* 深色区底 */
-  --ink-800: #12211A;
-  --ink-700: #1B2C24;
-  --ink: #111C17;         /* 正文 */
-  --ink-soft: #24332B;
-  --muted: #56665C;
-  --dim: #8A968C;
-  --dim-strong: #76857B;   /* 大字可用的浅灰（对 fog-100 约 3.4:1） */
+  /* 中性：暖一点点 的白与近黑，不用纯白纯黑 */
+  --canvas: #FBFBFD;        /* 页面底 */
+  --surface: #FFFFFF;       /* 卡片面 */
+  --surface-2: #F5F5F7;     /* 次级面：分段控件底、卡内凹槽 */
+  --surface-3: #EBEBEF;     /* 轨道、占位 */
 
-  /* 唯一的强调色：信号绿。只做线路、状态、焦点，不做满屏按钮 */
-  /* 片区标识色：只做数据编码，不当强调色用 */
+  --ink: #1D1D1F;           /* 标题与正文 */
+  --ink-2: #424245;         /* 次要正文 */
+  --ink-3: #6E6E73;         /* 说明文字 */
+  --ink-4: #86868B;         /* 辅助、标签、时间戳 */
+  --ink-5: #AEAEB2;         /* 占位符 */
+
+  /* 发丝线：一律半透明黑，不用死灰 */
+  --line: rgba(0, 0, 0, .08);
+  --line-soft: rgba(0, 0, 0, .05);
+  --line-strong: rgba(0, 0, 0, .14);
+  --line-heavy: rgba(0, 0, 0, .24);
+
+  /* 唯一的强调色：信号绿 */
+  --accent: #0F9455;
+  --accent-deep: #0B5132;   /* 小字用，对白底 > 7:1 */
+  --accent-fog: #E7F4EC;    /* 浅底 */
+  --accent-line: rgba(15, 148, 85, .28);
+  --accent-ring: rgba(15, 148, 85, .18);
+  --accent-on-deep: #4FC98F;
+
+  /* 需要处理的状态：预算超了、缺一顿正餐、赶不上末班车 */
+  --alert: #C0392B;
+  --alert-deep: #96281C;
+  --alert-fog: #FCEEEC;
+  --alert-line: rgba(192, 57, 43, .26);
+
+  /* 通过态与强调色同源，不引入第二个绿 */
+  --ok: #0F9455;
+  --ok-fog: #E7F4EC;
+
+  /* 片区标识色：只做数据编码（分类点、地图连线），不当强调色 */
   --a-nanao: #2F7A6A;
   --a-chaozhou: #A65B2A;
   --a-shantou: #3E5C8A;
 
-  --accent: #137A4C;        /* 信号绿：线路、链接、焦点、日期编号 */
-  --accent-deep: #0B5132;   /* 小字用的深绿（对白底 > 7:1） */
-  --accent-fog: #E5F1EA;
-  --accent-on-deep: #58C896; /* 深色区上的同色，亮两档 */
-  --alert: #A33B24;         /* 需要处理的状态，比如预算超了、缺一顿正餐 */
-  --alert-deep: #7C2A17;
-  --alert-fog: #F8E9E3;
+  /* 深色区（首屏与收尾段）的反向令牌 */
+  --deep: #0E0F10;
+  --deep-2: #15171A;
+  --deep-3: #1C1F23;
+  --on-deep: #F5F5F7;
+  --on-deep-2: rgba(245, 245, 247, .72);
+  --on-deep-3: rgba(245, 245, 247, .52);
+  --on-deep-4: rgba(245, 245, 247, .34);
+  --on-deep-line: rgba(255, 255, 255, .12);
+  --on-deep-line-soft: rgba(255, 255, 255, .07);
+}
 
-  /* 语义色：通过 / 注意。不是第二个强调色，只在校验里出现 */
-  --ok: #2C6A4D;
-  --ok-fog: #E3EEE6;
+/* ============================================================
+   2. 字体
+   系统字体栈：光学字号与字重已经调好，中文尤其稳。
+   数字统一 tabular-nums，时间表与金额列不会跳动。
+   ============================================================ */
+:root {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+               "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC",
+               system-ui, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
+               "PingFang SC", "Microsoft YaHei", monospace;
 
-  /* 深色区上的反向 token */
-  --on-deep: #E9EDE3;
-  --on-deep-muted: #A3B0A5;
-  --on-deep-line: rgba(233, 237, 227, .16);
-  --on-deep-line-soft: rgba(233, 237, 227, .08);
+  /* 兼容旧引用 */
+  --font-body: var(--font-sans);
+  --font-display: var(--font-sans);
 
-  /* 线：一律半透明，不用死灰 */
-  --line: rgba(17, 28, 23, .16);
-  --line-soft: rgba(17, 28, 23, .09);
-  --line-strong: rgba(17, 28, 23, .26);
+  /* 字号按角色定，不按屏幕定 */
+  --fs-display: clamp(36px, 4.6vw, 62px);   /* 首屏主标题 */
+  --fs-h1: clamp(28px, 3.4vw, 46px);        /* 区块标题 */
+  --fs-h2: clamp(22px, 2.2vw, 30px);        /* 卡片组标题 */
+  --fs-h3: clamp(17px, 1.5vw, 20px);        /* 卡片标题 */
+  --fs-lead: clamp(16px, 1.2vw, 19px);      /* 首屏副文 */
+  --fs-body: 15px;                          /* 官网正文 */
+  --fs-ui: 14px;                            /* 工作台正文 */
+  --fs-sm: 13px;                            /* 次要信息 */
+  --fs-xs: 12px;                            /* 标签、时间戳 */
+  --fs-xxs: 11px;                           /* 时刻表轴刻度 */
 
-  /* 阴影：带绿调，不用纯黑 */
-  --shadow-1: 0 1px 0 rgba(17, 28, 23, .04), 0 12px 28px -18px rgba(12, 21, 18, .35);
-  --shadow-2: 0 2px 0 rgba(17, 28, 23, .03), 0 26px 60px -34px rgba(12, 21, 18, .55);
+  --lh-tight: 1.1;
+  --lh-snug: 1.3;
+  --lh-body: 1.62;
+  --lh-loose: 1.75;
 
-  /* 字体：展示字（得意黑）+ 正文（系统黑）+ 等宽（数字/时间） */
-  --font-display: 'JX Display', 'Smiley Sans', 'Microsoft YaHei', sans-serif;
-  --font-body: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif;
-  --font-mono: 'JX Mono', 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
+  --ls-display: -.035em;
+  --ls-heading: -.022em;
+  --ls-body: -.005em;
+  --ls-caps: .06em;
+}
 
-  /* 栅格与节奏 */
-  --mx: clamp(20px, 5.4vw, 76px);
-  --maxw: 1240px;
-  --nav-h: 68px;
-  --gap: 20px;
+/* ============================================================
+   3. 间距 · 栅格
+   ============================================================ */
+:root {
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-7: 32px;
+  --s-8: 40px;
+  --s-9: 56px;
+  --s-10: 72px;
+  --s-11: 96px;
+  --s-12: 128px;
 
-  /* 圆角：直线条系统。3px 给块，999px 只给圆形按钮与状态点 */
-  --r-1: 2px;
-  --r-2: 3px;
+  /* 版心：官网 1120，工作台内容 1080 */
+  --maxw: 1120px;
+  --maxw-app: 1080px;
+  --gutter: clamp(20px, 5vw, 64px);
+
+  /* 区块纵向节奏 */
+  --sec-y: clamp(72px, 9vw, 120px);
+  --sec-y-sm: clamp(48px, 6vw, 80px);
+
+  --nav-h: 52px;
+  --side-w: 264px;
+}
+
+/* ============================================================
+   4. 圆角
+   连续圆角体系：越大的面越圆，控件次之，标签用胶囊。
+   ============================================================ */
+:root {
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 18px;
+  --r-xl: 24px;
   --r-pill: 999px;
 
-  --ease: cubic-bezier(.16, 1, .3, 1);
-  --ease-out: cubic-bezier(.22, .61, .36, 1);
+  /* 兼容旧引用 */
+  --r-1: var(--r-sm);
+  --r-2: var(--r-md);
+  --r-card: var(--r-lg);
+}
+
+/* ============================================================
+   5. 阴影 · 材质
+   三层景深：贴页面 / 浮起来 / 浮层。带一点暖黑，不用纯黑。
+   ============================================================ */
+:root {
+  --sh-1: 0 1px 2px rgba(0, 0, 0, .04), 0 1px 1px rgba(0, 0, 0, .02);
+  --sh-2: 0 2px 6px rgba(0, 0, 0, .04), 0 12px 32px -12px rgba(0, 0, 0, .14);
+  --sh-3: 0 8px 24px rgba(0, 0, 0, .10), 0 32px 64px -24px rgba(0, 0, 0, .26);
+  --sh-deep: 0 30px 70px -40px rgba(0, 0, 0, .7), 0 0 0 1px rgba(255, 255, 255, .06);
+
+  /* 玻璃：导航与侧栏 */
+  --mat-light: rgba(251, 251, 253, .78);
+  --mat-dark: rgba(22, 24, 26, .72);
+  --mat-blur: saturate(180%) blur(20px);
+}
+
+/* ============================================================
+   6. 动效
+   全站只有一类运动：快出慢收。不用弹跳做装饰。
+   ============================================================ */
+:root {
+  --ease: cubic-bezier(.32, .72, 0, 1);
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-pop: cubic-bezier(.34, 1.3, .64, 1);
+
+  --t-fast: 140ms;
+  --t-base: 200ms;
+  --t-slow: 320ms;
+  --t-enter: 720ms;
 
   --z-nav: 60;
   --z-sticky: 40;
+  --z-bar: 70;
   --z-toast: 80;
 }
 
+/* ============================================================
+   7. 基础重置
+   ============================================================ */
 *, *::before, *::after { box-sizing: border-box; }
 
-html { scroll-behavior: smooth; }
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
 
 html, body {
   margin: 0;
   padding: 0;
-  overflow-x: clip;             /* 不用 hidden：hidden 会造滚动容器，粘性导航会失效 */
+  /* 不用 hidden：它会造出滚动容器，粘性定位会失效 */
+  overflow-x: clip;
 }
 
 body {
-  background: var(--fog-100);
+  background: var(--canvas);
   color: var(--ink);
-  font-family: var(--font-body);
-  font-size: 16px;
-  line-height: 1.72;
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
   font-weight: 400;
+  letter-spacing: var(--ls-body);
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
 
-img { display: block; max-width: 100%; }
+img, svg, canvas { display: block; max-width: 100%; }
 
 a { color: inherit; text-decoration: none; }
 
-button, input, select {
+button, input, select, textarea {
   font: inherit;
   color: inherit;
+  letter-spacing: inherit;
 }
 
-button { background: none; border: 0; cursor: pointer; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
 
-h1, h2, h3, h4, p, ul, ol, figure { margin: 0; }
+h1, h2, h3, h4, p, ul, ol, figure, dl, dd { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
 
-::selection { background: var(--accent); color: var(--fog-50); }
+hr { border: 0; height: 1px; background: var(--line); }
+
+::selection { background: var(--accent); color: #fff; }
 
 :focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 3px;
-  border-radius: var(--r-1);
+  outline-offset: 2px;
+  border-radius: var(--r-xs);
 }
 
+/* ============================================================
+   8. 通用工具类
+   ============================================================ */
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
@@ -128,191 +252,65 @@ ul, ol { padding: 0; list-style: none; }
 
 .skip {
   position: fixed; left: 16px; top: -60px; z-index: 100;
-  background: var(--ink); color: var(--fog-50);
-  padding: 10px 16px; border-radius: var(--r-2);
-  font-size: 14px; transition: top .2s var(--ease);
+  background: var(--ink); color: #fff;
+  padding: 10px 16px; border-radius: var(--r-sm);
+  font-size: var(--fs-sm); transition: top var(--t-base) var(--ease);
 }
 .skip:focus { top: 12px; }
 
-/* 颗粒：稀疏白噪点贴图，浅色区几乎看不见，深色区给一点质感。不用 feTurbulence，
- * 真机上 filter 噪声在低透明度下会沿贴图接缝出现横纹。 */
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+.num { font-variant-numeric: tabular-nums; }
+
+.wrap {
+  width: 100%;
+  max-width: var(--maxw);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* 锚点跳转时留出固定导航的高度 */
+[id] { scroll-margin-top: calc(var(--nav-h) + 24px); }
+
+/* 颗粒：只在深色区给一点质感，浅色区几乎看不见 */
 .grain {
   position: fixed; inset: 0; z-index: 1; pointer-events: none;
-  opacity: .3;
+  opacity: .08;
   background-image: url("../img/noise.png");
   background-size: 160px 160px;
 }
 
-/* 通用排版件 */
-.mono {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -.01em;
-}
-
-.display {
-  font-family: var(--font-display);
-  font-weight: 400;              /* 得意黑只有一个字重，靠字号和紧缩撑起来 */
-  letter-spacing: -.03em;
-  line-height: 1.04;
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-
-.rule { height: 1px; background: var(--line); border: 0; }
-.rule--soft { background: var(--line-soft); }
-
-/* 站牌：深区/浅区通用的小标签 */
-.plate {
-  display: inline-flex; align-items: center; gap: 6px;
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  line-height: 1;
-  letter-spacing: .02em;
-  padding: 5px 7px 4px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-1);
-  color: var(--muted);
-  white-space: nowrap;
-}
-.plate--ink { color: var(--ink); border-color: var(--line-strong); }
-.plate--accent { color: var(--accent-deep); border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: var(--accent-fog); }
-.plate--deep { color: var(--on-deep-muted); border-color: var(--on-deep-line); }
-
-/* 按钮：主按钮是墨色，绿只做焦点与线路 */
-.btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-  min-height: 46px;
-  padding: 0 20px;
-  border-radius: var(--r-2);
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
-  border: 1px solid transparent;
-  transition: transform .18s var(--ease), background-color .18s var(--ease), color .18s var(--ease), border-color .18s var(--ease);
-}
-.btn:active { transform: scale(.985); }
-.btn--primary { background: var(--ink); color: var(--fog-50); }
-.btn--primary:hover { background: var(--ink-700); }
-.btn--on-deep { background: var(--fog-50); color: var(--ink); }
-.btn--on-deep:hover { background: var(--fog-50); color: var(--accent-deep); }
-.btn--ghost { border-color: var(--line); color: var(--ink); }
-.btn--ghost:hover { border-color: var(--line-strong); background: var(--fog-50); }
-.btn--ghost-deep { border-color: var(--on-deep-line); color: var(--on-deep); }
-.btn--ghost-deep:hover { border-color: var(--on-deep); }
-.btn--sm { min-height: 36px; padding: 0 12px; font-size: 13.5px; border-radius: var(--r-1); }
-.btn--icon { width: 38px; min-height: 38px; padding: 0; border-radius: var(--r-pill); }
-
-.link-arrow {
-  display: inline-flex; align-items: center; gap: 8px;
-  font-size: 14.5px; color: var(--ink);
-  border-bottom: 1px solid var(--line-strong);
-  padding-bottom: 2px;
-  transition: gap .2s var(--ease), border-color .2s var(--ease), color .2s var(--ease);
-}
-.link-arrow:hover { gap: 12px; border-color: var(--accent); color: var(--accent-deep); }
-.link-arrow--deep { color: var(--on-deep); border-color: var(--on-deep-line); }
-.link-arrow--deep:hover { color: var(--accent); border-color: var(--accent); }
-
+/* ============================================================
+   9. 无障碍降级
+   ============================================================ */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after {
     animation-duration: .01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
-
-/* ── 白底版本 ─────────────────────────────────────────────
- * 同一套结构、同一套字，只把中性色从「向海绿偏」改成真正的中性：
- * 页面底近白、卡片纯白、线用中性半透明、深色区中性近黑。
- * 上一版 #EDF0E7 那层偏绿的米色是 finesse「不纯白」规则的产物，
- * 视觉上会被读成米黄——这里换成白，强调色同时从橙改成绿。
- * 想回到米绿底：把 <html data-palette="white"> 去掉即可。
- */
-[data-palette="white"] {
-  --fog-50: #FFFFFF;
-  --fog-100: #F6F7F7;
-  --fog-150: #EFF1F0;
-  --fog-200: #E4E7E6;
-  --fog-300: #CFD4D3;
-
-  --ink-950: #0B0D0E;
-  --ink-900: #101314;
-  --ink-800: #191D1F;
-  --ink-700: #242A2D;
-  --ink: #14181A;
-  --ink-soft: #2C3336;
-  --muted: #5A6367;
-  --dim: #8A9296;
-  --dim-strong: #707A7E;
-
-  --accent: #137A4C;
-  --accent-deep: #0B5132;
-  --accent-fog: #E5F1EA;
-  --accent-on-deep: #58C896;
-  --alert: #A33B24;
-  --alert-deep: #7C2A17;
-  --alert-fog: #F8E9E3;
-  --ok: #256B4B;
-  --ok-fog: #E4EFE9;
-
-  --on-deep: #ECEEEE;
-  --on-deep-muted: #A6ADAF;
-  --on-deep-line: rgba(236, 238, 238, .16);
-  --on-deep-line-soft: rgba(236, 238, 238, .08);
-
-  --line: rgba(20, 24, 26, .14);
-  --line-soft: rgba(20, 24, 26, .08);
-  --line-strong: rgba(20, 24, 26, .24);
-
-  --shadow-1: 0 1px 0 rgba(16, 20, 22, .04), 0 12px 28px -18px rgba(12, 16, 18, .28);
-  --shadow-2: 0 2px 0 rgba(16, 20, 22, .03), 0 26px 60px -34px rgba(12, 16, 18, .45);
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --mat-light: #FBFBFD;
+    --mat-dark: #16181A;
+    --mat-blur: none;
+  }
 }
 
-
-/* ============================================================
-   v7 · Apple 层（系统字体 / 材质 / 连续圆角 / 弹簧曲线）
-   只在变量层覆盖，不改动上面任何一条存量规则
-   ============================================================ */
-:root {
-  --sys: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
-         "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
-  --mono-sys: "SF Mono", ui-monospace, SFMono-Regular, Menlo, "PingFang SC", monospace;
-
-  --font-display: var(--sys);
-  --font-body: var(--sys);
-  --font-mono: var(--mono-sys);
-
-  /* Apple 的圆角是连续圆角，视觉上比同数值的普通圆角更"软" */
-  --r-1: 10px;
-  --r-2: 14px;
-  --r-card: 20px;
-  --r-pill: 999px;
-
-  /* 三层景深：卡片贴着页面、浮层抬起来、模态再高一层 */
-  --sh-1: 0 1px 2px rgba(0, 0, 0, .04), 0 1px 1px rgba(0, 0, 0, .02);
-  --sh-2: 0 2px 6px rgba(0, 0, 0, .04), 0 12px 32px -12px rgba(0, 0, 0, .16);
-  --sh-3: 0 8px 24px rgba(0, 0, 0, .12), 0 32px 64px -24px rgba(0, 0, 0, .28);
-
-  /* 材质：白玻璃 / 深玻璃 */
-  --mat-light: rgba(255, 255, 255, .72);
-  --mat-light-strong: rgba(250, 250, 252, .86);
-  --mat-dark: rgba(24, 26, 28, .72);
-  --mat-blur: saturate(180%) blur(20px);
-
-  /* 苹果式曲线：快出慢收，不用弹跳做装饰 */
-  --ease: cubic-bezier(.32, .72, 0, 1);
-  --ease-out: cubic-bezier(.2, .8, .2, 1);
-  --ease-pop: cubic-bezier(.34, 1.3, .64, 1);
-
-  /* 页面底：Apple 营销页的 #fbfbfd，比纯白暖一点点 */
-  --canvas: #fbfbfd;
+@media (prefers-contrast: more) {
+  :root {
+    --line: rgba(0, 0, 0, .28);
+    --line-soft: rgba(0, 0, 0, .18);
+    --line-strong: rgba(0, 0, 0, .4);
+    --ink-3: #424245;
+    --ink-4: #5A5A5F;
+  }
 }
-
-/* 数字统一等宽，排版跳动就少一半 */
-body { font-variant-numeric: tabular-nums; }
-
-[data-palette="white"] { --canvas: #fbfbfd; }

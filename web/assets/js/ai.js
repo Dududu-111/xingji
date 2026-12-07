@@ -38,7 +38,7 @@
     var list = qread();
     list.unshift({ brief: brief, chips: chips, at: Date.now() });
     qwrite(list);
-    toast('断网了，先把这句话排上队；联网后自动开始');
+    toast('现在没有网络，这句话先记下了；联网后自动开始');
   }
   function onOnline() {
     var list = qread();
@@ -71,12 +71,12 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
   async function probe() {
     if (NO_SERVER) {
       API.up = false;
-      API.why = '纯前端版本：AI 规划要另配后端，其余功能都能用。';
+      API.why = '这个版本没有接入规划服务，AI 规划暂时用不了；自己挑地点排行程不受影响。';
       return API;
     }
     if (location.protocol === 'file:') {
       API.up = false;
-      API.why = 'AI 规划需要连服务。自己挑地点可以离线用。';
+      API.why = 'AI 规划需要联网。自己挑地点排行程可以离线用。';
       return API;
     }
     try {
@@ -88,7 +88,7 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
       API.model = d.model || null;
     } catch (e) {
       API.up = false;
-      API.why = '连不上规划服务：' + e.message + '。在项目里运行 `node server/index.mjs`，然后从 http://127.0.0.1:8787 打开。';
+      API.why = '暂时连不上规划服务，稍后再试一次；自己挑地点排行程不受影响。';
     }
     return API;
   }
@@ -117,13 +117,13 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
     '<header class="pagehead">' +
       '<div class="pagehead__t">' +
         '<h1>AI 规划</h1>' +
-        '<p>说清去哪、几天、几个人。行迹去查真实地点、车程和天气，按你的偏好排出每天的时间表。</p>' +
+        '<p>用一句话说清这次想怎么玩，行迹去查真实地点、车程和天气，排出一份每天几点去哪的时间表。</p>' +
       '</div>' +
     '</header>' +
     '<div class="ai" id="ai">' +
       '<section class="card ai__ask">' +
         '<label class="ai__label" for="aiBrief">这次想怎么玩</label>' +
-        '<textarea class="input ai__brief" id="aiBrief" rows="3" placeholder="例：南澳两天，喜欢海边和拍照，两个女生，预算一人 400，节奏轻松"></textarea>' +
+        '<textarea class="input ai__brief" id="aiBrief" rows="3" placeholder="比如：南澳两天，喜欢海边和拍照，两个女生，预算一人 400，节奏轻松"></textarea>' +
         '<div class="ai__samples">' +
           '<button type="button" class="ai__sample" data-sample="南澳两天，喜欢海边和拍照，两个女生，预算一人 400，节奏轻松">南澳两天 · 海边拍照</button>' +
           '<button type="button" class="ai__sample" data-sample="潮州一日，想看古迹、吃一顿牛肉火锅，两个人，人均 200">潮州一日 · 古迹和牛肉</button>' +
@@ -132,12 +132,12 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
         chipsHTML({ days: '', people: '', budget: '', date: iso }) +
         '<div class="ai__act">' +
           '<button class="btn btn--primary" id="aiGo" type="button">开始规划</button>' +
-          '<button class="btn btn--ghost" id="aiSample" type="button">示例</button>' +
+          '<button class="btn btn--ghost" id="aiSample" type="button">填个示例</button>' +
           '<span class="mono-sm ai__hint" id="aiHint"></span>' +
         '</div>' +
       '</section>' +
       '<section class="card ai__logbox" id="aiLogBox" hidden>' +
-        '<div class="ai__loghead"><b>进度</b><span class="mono-sm" id="aiMs"></span></div>' +
+        '<div class="ai__loghead"><b>正在排</b><span class="mono-sm" id="aiMs"></span></div>' +
         '<ol class="ai__log" id="aiLog"></ol>' +
       '</section>' +
       '<section id="aiResult" hidden></section>' +
@@ -169,7 +169,7 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
   /* ------------------------------------------------------------ 运行 */
   async function run() {
     if (RUN.busy) return;
-    if (NO_SERVER) { toast('这个版本没带服务，AI 规划要先部署后端（见 README）'); return; }
+    if (NO_SERVER) { toast('这个版本没有接入规划服务，先自己挑地点排一份'); return; }
     var brief = ($('#aiBrief') && $('#aiBrief').value || '').trim();
     if (!brief) { toast('先说说这次想怎么玩'); $('#aiBrief').focus(); return; }
     var chips = {
@@ -181,7 +181,7 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
     };
     if (!navigator.onLine) {
       enqueue(brief, chips);
-      logLine('现在没有网络，这句已排队，联网后自动开始', 'bad');
+      logLine('现在没有网络，这句话先记下了，联网后自动开始', 'bad');
       return;
     }
     RUN.busy = true; RUN.t0 = Date.now(); RUN.plan = null;
@@ -207,7 +207,7 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
         var msg = res.status === 429 ? '用得太频繁了，等一分钟再试'
           : res.status === 400 ? (j.error || '这句话里没看出要去哪，补一句「南澳两天」这样的')
           : res.status >= 500 ? '服务出了点问题，稍后再试'
-          : res.status === 401 || res.status === 403 ? '服务没配好，先别急着重试'
+          : res.status === 401 || res.status === 403 ? '规划服务暂时不可用，稍后再试'
           : (j.error || '没能连上，稍后再试');
         throw new Error(msg);
       }
@@ -242,7 +242,7 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
     } catch (e) {
       logLine('失败：' + e.message, 'bad');
       if (/Failed to fetch|NetworkError|network|连不上服务/.test(String(e.message))) {
-        if (PENDING) { toast('还没连上，这句留在队列里'); PENDING = null; }
+        if (PENDING) { toast('还没连上，这句话先留着，联网后再试'); PENDING = null; }
         else enqueue(brief, chips);
       } else {
         toast(e.message);
@@ -320,7 +320,7 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
       '</section>' +
       '<div class="ai__split">' +
         '<section class="card ai__map"><div id="aiMap" class="ai__mapbox"></div>' +
-          '<p class="mono-sm ai__mapnote">地图 © 高德地图 · 点开卡片可看来源</p></section>' +
+          '<p class="mono-sm ai__mapnote">地图 © 高德地图 · 点开标记可以看时间</p></section>' +
         '<section class="card ai__checks"><h3>出发前的检查</h3><ul class="checks">' + checks + '</ul>' +
           '<p class="mono-sm ai__meta">' + [
             meta.ms ? (meta.ms / 1000).toFixed(1) + 's' : '',
@@ -329,7 +329,7 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
           ].filter(Boolean).join(' · ') + '</p></section>' +
       '</div>' +
       '<section class="ai__days">' + days + '</section>' +
-      (sources ? '<section class="card ai__sources"><h3>这次用到的检索来源</h3><ul>' + sources + '</ul></section>' : '');
+      (sources ? '<section class="card ai__sources"><h3>这次用到的资料来源</h3><ul>' + sources + '</ul></section>' : '');
 
     drawMap(plan);
     $('#aiSave').addEventListener('click', function () {
@@ -344,7 +344,7 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
         '<b>保存后会新建一份行程</b>' +
         '<span>' + esc(plan.title) + ' · ' + plan.days.length + ' 天 · 人均 ¥' + plan.per +
         (plan.budget ? ' · 预算 ¥' + plan.budget : '') + '</span>' +
-        '<span class="aiconfirm__d">' + esc(dayLine) + ' 共 ' + spotCount + ' 个地点</span>' +
+        '<span class="aiconfirm__d">' + esc(dayLine) + '，共 ' + spotCount + ' 个地点</span>' +
         '<span class="aiconfirm__acts">' +
         '<button class="btn btn--primary btn--sm" type="button" id="aiDoSave">保存这份行程</button>' +
         '<button class="btn btn--ghost btn--sm" type="button" id="aiCancelSave">再看看</button>' +
@@ -427,7 +427,7 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
       var hint = document.getElementById('aiHint');
       if (!hint) return;
       if (s.up) {
-        hint.textContent = '服务正常 · 通常 5–20 秒';
+        hint.textContent = '通常 5–20 秒出结果';
       } else {
         hint.textContent = s.why;
         hint.classList.add('ai__hint--bad');
