@@ -92,7 +92,7 @@
     return '<div class="poi3__dhead"><b>' + esc(x.name) + '</b>' +
       '<button class="poi3__close" type="button" data-poi-close aria-label="关闭">×</button></div>' +
       '<div class="poi3__photos">' + (photos.length
-        ? photos.map(function (u, i) { return '<img src="' + esc(u) + '" alt="" loading="lazy" referrerpolicy="no-referrer">'; }).join('')
+        ? photos.map(function (u, i) { return '<span class="poi3__ph"><img src="' + esc(u) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></span>'; }).join('')
         : '<div class="poi3__noimg poi3__noimg--big">找不到图片喵 (｡•́︿•̀｡)</div>') + '</div>' +
       (rows.length ? '<dl class="poi3__dl">' + rows.map(function (r) {
         return '<div><dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd></div>';
@@ -107,6 +107,12 @@
       im.onerror = function () {
         if (im.closest('.poi3__thumb')) {
           im.parentNode.innerHTML = '<span class="poi3__noimg">喵？</span>';
+        } else if (im.closest('.poi3__ph')) {
+          var ph = im.closest('.poi3__ph'); ph.hidden = true;
+          var box = im.closest('.poi3__photos');
+          if (box && !box.querySelector('.poi3__ph:not([hidden])')) {
+            box.innerHTML = '<div class="poi3__noimg--big">找不到图片喵 (｡•́︿•̀｡)</div>';
+          }
         } else {
           im.style.display = 'none';
         }
