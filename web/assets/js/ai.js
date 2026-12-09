@@ -65,6 +65,8 @@
 var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI 需要另配服务
   var apiUrl = function (p) { return BASE + '/' + String(p).replace(/^\//, ''); };
   var RUN = { busy: false, plan: null, log: [], t0: 0 };
+  var LAST = null;   // 上一版结果，用于「不要 + 再说一句」的修订
+  var REJ = {};      // 被否决的地点 id
   var map = null;
 
   /* ------------------------------------------------------------ 可用性 */
@@ -136,16 +138,49 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
           '<span class="mono-sm ai__hint" id="aiHint"></span>' +
         '</div>' +
       '</section>' +
+      '<div class="ai__cols"><div class="ai__main">' +
       '<section class="card ai__logbox" id="aiLogBox" hidden>' +
         '<div class="ai__loghead"><b>正在排</b><span class="mono-sm" id="aiMs"></span></div>' +
         '<ol class="ai__log" id="aiLog"></ol>' +
       '</section>' +
       '<section id="aiResult" hidden></section>' +
       '<p class="tip ai__foot">车程按高德和 OSRM 估算，天气来自中央气象台。出发前请再看一眼实时路况。</p>' +
+      '</div>' +
+      '<aside class="ai__side" id="aiSide" hidden>' +
+        '<header><b>和 AI 说</b><span>点行尾「不要」去掉地点，再说一句想怎么改</span></header>' +
+        '<div class="ai__msgs" id="aiMsgs"></div>' +
+        '<div class="ai__compose">' +
+          '<textarea class="input" id="aiNote" rows="2" placeholder="比如：别排爬山，想多看海；晚上早点回"></textarea>' +
+          '<div class="ai__compose-row">' +
+            '<button class="btn btn--primary btn--sm" id="aiSideSend" type="button">发送修改</button>' +
+            '<button class="btn btn--ghost btn--sm" id="aiSideAgain" type="button">全部重排</button>' +
+          '</div>' +
+        '</div>' +
+      '</aside>' +
     '</div>';
   }
 
   document.addEventListener('click', function (ev) {
+    var jp = ev.target.closest && ev.target.closest('#aiToSide');
+  if (jp) {
+    var side = document.getElementById('aiSide');
+    var note = document.getElementById('aiNote');
+    if (side) side.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (note) setTimeout(function () { note.focus(); }, 260);
+    return;
+  }
+  var nb = ev.target.closest && ev.target.closest('[data-no]');
+    if (nb) {
+      var rid = nb.getAttribute('data-no');
+      if (rid) {
+        if (REJ[rid]) delete REJ[rid]; else REJ[rid] = true;
+        nb.setAttribute('aria-pressed', REJ[rid] ? 'true' : 'false');
+        nb.textContent = REJ[rid] ? '不要了' : '不要';
+        var row = nb.closest('.airow');
+        if (row) row.classList.toggle('airow--off', !!REJ[rid]);
+      }
+      return;
+    }
     var b = ev.target.closest && ev.target.closest('[data-sample]');
     if (!b) return;
     var ta = document.getElementById('aiBrief');
@@ -167,29 +202,44 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
   }
 
   /* ------------------------------------------------------------ 运行 */
-  async function run() {
+  async function run(opts) {
+    var rev = !!(opts && opts.revise);
     if (RUN.busy) return;
     if (NO_SERVER) { toast('这个版本没有接入规划服务，先自己挑地点排一份'); return; }
-    var brief = ($('#aiBrief') && $('#aiBrief').value || '').trim();
-    if (!brief) { toast('先说说这次想怎么玩'); $('#aiBrief').focus(); return; }
-    var chips = {
-      days: +($('#aiDays').value || 0) || 0,
-      people: +($('#aiPeople').value || 0) || 2,
-      budget: +($('#aiBudget').value || 0) || 0,
-      pace: $('#aiPace').value,
-      date: $('#aiDate').value,
-    };
+    var brief, chips, baseChips;
+    if (rev && LAST) {
+      brief = LAST.brief;
+      baseChips = LAST.chips;
+      chips = Object.assign({}, baseChips, { keep: opts.keep || [], drop: opts.drop || [], note: opts.note || '' });
+    } else {
+      brief = ($('#aiBrief') && $('#aiBrief').value || '').trim();
+      if (!brief) { toast('先说说这次想怎么玩'); $('#aiBrief').focus(); return; }
+      baseChips = {
+        days: +($('#aiDays').value || 0) || 0,
+        people: +($('#aiPeople').value || 0) || 2,
+        budget: +($('#aiBudget').value || 0) || 0,
+        pace: $('#aiPace').value,
+        date: $('#aiDate').value,
+      };
+      chips = baseChips;
+    }
     if (!navigator.onLine) {
-      enqueue(brief, chips);
-      logLine('现在没有网络，这句话先记下了，联网后自动开始', 'bad');
+      if (rev) pushMsg('ai', '现在没有网络，连上之后再改');
+      else { enqueue(brief, chips); logLine('现在没有网络，这句话先记下了，联网后自动开始', 'bad'); }
       return;
     }
     RUN.busy = true; RUN.t0 = Date.now(); RUN.plan = null;
     $('#aiGo').disabled = true; $('#aiGo').textContent = '正在排…';
-    $('#aiLogBox').hidden = false;
-    $('#aiLog').innerHTML = '';
-    $('#aiResult').hidden = true;
-    logLine('开始：' + brief);
+    if (!rev) {
+      $('#aiLogBox').hidden = false;
+      $('#aiLog').innerHTML = '';
+      $('#aiResult').hidden = true;
+    } else {
+      var sb = $('#aiSideSend');
+      if (sb) { sb.disabled = true; sb.textContent = '正在改…'; }
+      if ($('#aiSide')) $('#aiSide').hidden = false;
+    }
+    logLine((rev ? '按新要求重排：' : '开始：') + brief);
 
     var wakeTimer = null;
     var firstEvent = false;
@@ -252,12 +302,20 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
         return a + (d.rows || []).filter(function (r) { return r.type === 'spot'; }).length;
       }, 0);
       logLine('好了：' + (result.days || []).length + ' 天，' + __n + ' 个地点，人均 ¥' + result.per);
+      REJ = {};
       renderResult(result);
+      LAST = { brief: brief, chips: baseChips, plan: result };
+      if ($('#aiSide')) $('#aiSide').hidden = false;
+      pushMsg('ai', rev
+        ? '改好了：' + result.title + '，人均 ¥' + result.per + '。还不满意就继续点「不要」或再说一句。'
+        : '排好了。哪几个不想要，点行尾的「不要」；也可以直接说想怎么改，比如「别安排爬山，想多看海」。');
       if (PENDING) { qdrop(PENDING); PENDING = null; }
     } catch (e) {
       if (wakeTimer) { clearTimeout(wakeTimer); wakeTimer = null; }
       logLine('失败：' + e.message, 'bad');
-      if (/Failed to fetch|NetworkError|network|连不上服务/.test(String(e.message))) {
+      if (rev) {
+        pushMsg('ai', '这次没改成：' + e.message);
+      } else if (/Failed to fetch|NetworkError|network|连不上服务/.test(String(e.message))) {
         if (PENDING) { toast('还没连上，这句话先留着，联网后再试'); PENDING = null; }
         else enqueue(brief, chips);
       } else {
@@ -267,6 +325,8 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
       RUN.busy = false;
       $('#aiGo').disabled = false;
       $('#aiGo').textContent = '换一版';
+      var sb2 = $('#aiSideSend');
+      if (sb2) { sb2.disabled = false; sb2.textContent = '发送修改'; }
       $('#aiMs').textContent = ((Date.now() - RUN.t0) / 1000).toFixed(1) + 's';
     }
   }
@@ -294,12 +354,14 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
         var ev = r.evidenceUrl
           ? '<a class="airow__src" href="' + esc(r.evidenceUrl) + '" target="_blank" rel="noopener">来源 · ' + esc(r.evidenceTitle || '检索') + '</a>'
           : '<span class="airow__src airow__src--none">' + (r.estimate ? '按均价估算' : '') + '</span>';
-        return '<li class="airow">' +
+        return '<li class="airow" data-id="' + esc(r.id || '') + '">' +
           '<span class="airow__t">' + esc(r.t) + '</span>' +
           '<span class="airow__n"><b' + (r.wet ? ' class="wet"' : '') + '>' + esc(r.name) + '</b>' +
             '<em>' + r.min + ' 分 · ' + (r.cost ? '¥' + r.cost : '免费') + ' · ' + (r.indoor ? '室内' : '室外') +
             (r.food ? ' · 饭' : '') + '</em>' + ev + '</span>' +
-          '<span class="airow__x">' + (r.cost ? '¥' + r.cost : '—') + '</span></li>';
+          '<span class="airow__x"><em>' + (r.cost ? '¥' + r.cost : '—') + '</em>' +
+          (r.id ? '<button type="button" class="airow__no" data-no="' + esc(r.id) + '" aria-pressed="' + (REJ[r.id] ? 'true' : 'false') + '">' + (REJ[r.id] ? '不要了' : '不要') + '</button>' : '') +
+          '</span></li>';
       }).join('');
       var w = d.weather;
       return '<article class="aiday">' +
@@ -332,6 +394,7 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
           '<button class="btn btn--primary" type="button" id="aiSave">保存这份行程</button>' +
           '<a class="btn btn--ghost" href="#/trips">已保存</a>' +
           '<button class="btn btn--ghost" type="button" id="aiAgain">换一版</button>' +
+          '<button class="btn btn--ghost ai__jump" type="button" id="aiToSide">和 AI 说…</button>' +
         '</div>' +
       '</section>' +
       '<div class="ai__split">' +
@@ -441,6 +504,38 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
 
   /* ------------------------------------------------------------ 挂载 */
   var ONLINE_BOUND = false;
+  function pushMsg(kind, text) {
+    var box = $('#aiMsgs');
+    if (!box) return;
+    var d = document.createElement('div');
+    d.className = 'msg msg--' + kind;
+    d.textContent = text;
+    box.appendChild(d);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  /* 修订：把「不要」的地点与一句话交给服务端重排 */
+  function revise(all) {
+        if (!LAST || RUN.busy) return;
+    var note = (($('#aiNote') && $('#aiNote').value) || '').trim();
+    var ids = [];
+    (LAST.plan.days || []).forEach(function (d) {
+      (d.rows || []).forEach(function (r) { if (r.type === 'spot' && r.id) ids.push(r.id); });
+    });
+    var keep = all ? [] : ids.filter(function (id) { return !REJ[id]; });
+    var drop = all ? [] : ids.filter(function (id) { return !!REJ[id]; });
+    if (!all && !drop.length && !note) { toast('先点几个「不要」，或者说一句想怎么改'); return; }
+    var names = [];
+    (LAST.plan.days || []).forEach(function (d) {
+      (d.rows || []).forEach(function (r) { if (r.type === 'spot' && REJ[r.id]) names.push(r.name); });
+    });
+    var head = all ? '全部重排' : (drop.length ? '不要：' + names.join('、') + '。' : '');
+    pushMsg('me', (head + (note || '')).trim());
+    if ($('#aiNote')) $('#aiNote').value = '';
+    if ($('#aiSide')) $('#aiSide').hidden = false;
+    run({ revise: true, note: note, keep: keep, drop: drop });
+  }
+
   function mount() {
     if (!ONLINE_BOUND) { window.addEventListener('online', onOnline); ONLINE_BOUND = true; }
     var host = document.getElementById('view');
@@ -459,6 +554,11 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
       }
     });
     $('#aiGo').addEventListener('click', run);
+    $('#aiSideSend').addEventListener('click', function () { revise(false); });
+    $('#aiSideAgain').addEventListener('click', function () { revise(true); });
+    $('#aiNote').addEventListener('keydown', function (ev) {
+      if ((ev.metaKey || ev.ctrlKey) && ev.key === 'Enter') { ev.preventDefault(); revise(false); }
+    });
     $('#aiSample').addEventListener('click', function () {
       var samples = [
         '南澳两天，喜欢海边和拍照，两个女生，预算一人 400，节奏轻松',

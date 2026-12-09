@@ -388,7 +388,7 @@ async function scheduleDay({ meta, sights, meal, brief, origin }) {
 
 function spotRow(p, now, rainy) {
   return {
-    t: hhmm(now), type: 'spot', name: p.name, min: p.dur || 60, cost: p.cost || 0,
+    t: hhmm(now), type: 'spot', id: p.id || '', name: p.name, min: p.dur || 60, cost: p.cost || 0,
     lon: p.lon, lat: p.lat, why: p.why || '', tag: p.tag || '',
     evidence: p.evidence || '',
     // 高德 POI 自带权威页面；检索到更好的一手资料时优先用检索结果
@@ -457,7 +457,12 @@ export async function plan(briefText, chips, onLog = () => {}, opts = {}) {
   };
   const log = (m) => onLog(String(m));
   const t0 = Date.now();
-  const brief = await parseBrief(briefText, chips, opts);
+  const note = String(chips.note || '').trim();
+  const keepIds = new Set((chips.keep || []).filter(Boolean));
+  const dropIds = new Set((chips.drop || []).filter(Boolean));
+  const wantsMore = /加|多|换|改|新增|再要|换成|换成/.test(note);
+  // 用户说「不要这几个，再改成…」时，把这句话当成补充要求交给解析器
+  const brief = await parseBrief(note ? briefText + '。修改要求：' + note : briefText, chips, opts);
   checkpoint();
   log(`看懂需求：${brief.destination || '（没说去哪）'} · ${brief.days} 天 · ${brief.people} 人 · ${brief.pace}` +
     (brief.interests.length ? ' · 偏好 ' + brief.interests.join('/') : '') +
@@ -486,6 +491,15 @@ export async function plan(briefText, chips, onLog = () => {}, opts = {}) {
   if (rainDays) log(`${rainDays} 天有雨，室外的地点往后放`);
 
   let cands = await recall(brief, log);
+  if (dropIds.size) cands = cands.filter((p) => !dropIds.has(p.id));
+  if (keepIds.size && !wantsMore) {
+    // 只否决、没要求新增：严格保留剩下的地点，不再自作主张换人
+    const kept = cands.filter((p) => keepIds.has(p.id));
+    if (kept.length >= 1) {
+      cands = kept;
+      log(`按你的要求去掉 ${dropIds.size} 个，保留 ${kept.length} 个地点`);
+    }
+  }
   checkpoint();
   cands = await enrich(cands, log);
   checkpoint();
@@ -493,7 +507,7 @@ export async function plan(briefText, chips, onLog = () => {}, opts = {}) {
   const perDay = PACE[brief.pace] || 3;
   const kinds = metas.map((m) => (m.weather ? m.weather.kind : 'sun'));
   const scored = cands.map((p) => ({ ...p, _score: scoreOf(p, brief, kinds) }))
-    .sort((a, b) => b._score - a._score);
+    .sort((a, b) => (keepIds.has(b.id) ? 1 : 0) - (keepIds.has(a.id) ? 1 : 0) || b._score - a._score);
 
   const home = ['汕头', '南澳', '潮州'].includes(brief.destination);
   const origin = home
