@@ -57,7 +57,9 @@ async function getJsonRetry(url, { timeoutMs = 9000, retryQps = true } = {}) {
 
 function mapPoi(p) {
   const [lon, lat] = String(p.location || '').split(',').map(Number);
-  const photos = Array.isArray(p.photos) ? p.photos.map((x) => (x && x.url) || '').filter(Boolean) : [];
+  const photos = Array.isArray(p.photos)
+    ? p.photos.map((x) => String((x && x.url) || '').replace(/^http:\/\//, 'https://')).filter(Boolean)
+    : [];
   const biz = p.biz_ext || {};
   return {
     id: 'amap-' + p.id,
