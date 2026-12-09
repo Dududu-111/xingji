@@ -264,27 +264,36 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/poi') {
       if (!takeToken('io:' + ip, RATE_IO)) return send(res, 429, { error: '搜得太快了，等一分钟' }, 'application/json; charset=utf-8', { 'retry-after': '60' });
       const q = String(url.searchParams.get('q') || '').trim().slice(0, 30);
-      if (!q) return send(res, 400, { error: '缺少 q' });
-      if (!providerStatus().amap) return send(res, 503, { error: '这个部署没有配高德 Key，只能用手动地点' });
+      const area = String(url.searchParams.get('area') || 'all').trim();
+      if (!q && area === 'all') return send(res, 400, { error: '选一个片区，或输入地点名' });
+      if (!providerStatus().amap) return send(res, 503, { error: '这个部署没有配高德 Key，搜不了地点' });
+      const plan = area === 'chaozhou'
+        ? { cities: ['潮州'], kw: q || '景点', test: (s2) => /湘桥|潮安|枫溪|饶平|潮州/.test(s2) }
+        : area === 'nanao'
+          ? { cities: ['南澳县'], kw: q || '景点', test: (s2) => /南澳/.test(s2) }
+          : area === 'shantou'
+            ? { cities: ['汕头'], kw: q || '景点', test: (s2) => !/南澳/.test(s2) }
+            : { cities: ['汕头', '潮州'], kw: q || '景点', test: () => true };
       const seen = new Set();
       const list = [];
-      for (const city of ['汕头', '潮州']) {
+      for (const city of plan.cities) {
         try {
-          const part = await poiSearch(q, city, 8);
+          const part = await poiSearch(plan.kw, city, 10);
           for (const x of part) {
-            const k = x.name;
-            if (seen.has(k)) continue;
+            const hay = (x.area || '') + (x.address || '') + (x.name || '') + (x.city || '');
             if (!(x.lat > 23.05 && x.lat < 24.0 && x.lon > 116.1 && x.lon < 117.3)) continue;
-            seen.add(k); list.push(x);
+            if (!plan.test(hay)) continue;
+            if (seen.has(x.name)) continue;
+            seen.add(x.name); list.push(x);
           }
         } catch (e) { /* 一个城市失败不影响另一个 */ }
       }
-      const bad = /停车场|停车|加油|充电|公厕|厕所|出入口|售票|ATM|银行|营业厅|售票处/;
-      const score = (x) => (x.name === q ? 3 : x.name.indexOf(q) === 0 ? 2 : x.name.indexOf(q) >= 0 ? 1 : 0);
+      const bad = /停车场|停车|加油|充电|公厕|厕所|出入口|售票|ATM|银行|营业厅/;
+      const score = (x) => (q && x.name === q ? 3 : q && x.name.indexOf(q) === 0 ? 2 : q && x.name.indexOf(q) >= 0 ? 1 : 0);
       const clean = list
         .filter((x) => x.name && !bad.test(x.name) && !bad.test(x.tag || ''))
         .sort((a, b) => score(b) - score(a))
-        .slice(0, 10);
+        .slice(0, 12);
       return send(res, 200, { list: clean });
     }
 

@@ -23,7 +23,7 @@
 
   /* 高德 POI 搜索：结果只存在内存，刷新就没了 */
   var API_BASE = (window.XJ_API_BASE || '').replace(/\/$/, '');
-  var POI = { q: '', list: [], loading: false, err: '' };
+  var POI = { area: 'all', q: '', list: [], loading: false, err: '' };
 
   function poiArea(x) {
     var s = (x.area || '') + (x.address || '') + (x.name || '');
@@ -41,6 +41,23 @@
         '<span>' + esc([x.area, x.tag, x.address].filter(Boolean).join(' · ')) + '</span></div>' +
         '<button class="btn btn--ghost btn--sm" data-act="poi-add" data-i="' + i + '">加入</button></div>';
     }).join('');
+  }
+
+  function fetchPoi(q) {
+    POI.q = q || '';
+    POI.list = []; POI.err = ''; POI.loading = true;
+    render();
+    var url = API_BASE + '/api/poi?area=' + encodeURIComponent(POI.area) + '&q=' + encodeURIComponent(POI.q);
+    fetch(url).then(function (r) {
+      return r.json().then(function (j) { return { ok: r.ok, j: j }; });
+    }).then(function (o) {
+      POI.loading = false;
+      if (!o.ok) POI.err = (o.j && o.j.error) || '搜索失败，稍后再试';
+      else POI.list = (o.j && o.j.list) || [];
+      updatePoi();
+    }).catch(function () {
+      POI.loading = false; POI.err = '连不上服务，检查网络或稍后再试'; updatePoi();
+    });
   }
 
   function updatePoi() {
@@ -308,27 +325,8 @@
   }
 
   function viewPlan() {
-    var plan = planFor();
     var t = tripNow();
-    var cards = D.AREAS.map(function (a) {
-      var n = allPlaces().filter(function (p) { return p.area === a.id; }).length;
-      var fare = (D.LEGS[D.DEPART + '|' + a.name] || [0, 0])[1];
-      return '<a class="acard" href="#/area/' + a.id + '">' +
-        '<span class="acard__img"><img src="' + esc(a.img) + '" alt="' + esc(a.title) + '" width="640" height="400" loading="lazy"></span>' +
-        '<span class="acard__b"><span class="acard__t"><b>' + esc(a.title) + '</b><span>' + n + ' 个地点</span></span>' +
-        '<span class="acard__m">单程 ' + money(fare) + ' · 建议 1 天</span>' +
-        '<span class="acard__go">看这 ' + n + ' 个地点 →</span></span></a>';
-    }).join('');
-
-    var chips = allPlaces().map(function (p) {
-      var on = S.has(p.id);
-      var aid = /^[A-Za-z0-9_-]{1,24}$/.test(String(p.id)) ? p.id : '';
-      var area = ['nanao', 'chaozhou', 'shantou'].indexOf(p.area) >= 0 ? p.area : 'shantou';
-      return '<button type="button" class="qchip" data-add="' + esc(aid) + '" aria-pressed="' + on + '" ' +
-        'data-f="' + [area, p.indoor ? 'indoor' : 'outdoor', p.cost ? 'paid' : 'free', (p.food ? 'food' : ''), (p.custom ? 'custom' : '')].join(' ') + '">' +
-        '<i class="qdot" data-a="' + area + '"></i>' + esc(p.name) + '<span>' + esc(p.tag) + '</span></button>';
-    }).join('');
-
+    var plan = S.plan();
     var n0 = t ? t.picks.length : 0;
     var resume = '<div class="resume" id="resumeBar"' + (n0 ? '' : ' hidden') + '>' +
       '<div><b>' + esc(tripTitle(plan)) + '</b> ' +
@@ -336,36 +334,25 @@
       '<div style="margin-left:auto;display:flex;gap:8px"><a class="btn btn--primary btn--sm" href="#/trip">继续排</a>' +
       '<button class="btn btn--ghost btn--sm" data-act="clear">清空</button></div></div>';
 
+    var tabs = [['all', '全部'], ['nanao', '南澳'], ['chaozhou', '潮州'], ['shantou', '汕头']].map(function (x) {
+      return '<button type="button" class="fchip" data-act="poi-area" data-v="' + x[0] + '" aria-pressed="' + (POI.area === x[0]) + '">' + x[1] + '</button>';
+    }).join('');
+
     return '<div class="view">' +
-      '<div class="pagehead"><div class="pagehead__t"><h1>从这些开始逛逛</h1>' +
-      '<p>选一片看地点，把想去的收进来。攒到三个，就能排一天。</p></div>' +
+      '<div class="pagehead"><div class="pagehead__t"><h1>搜地点</h1>' +
+      '<p>地点全部来自高德，范围限定在潮汕。选一个片区，或直接搜名字。</p></div>' +
       '<div class="pagehead__acts">' +
       '<button class="btn btn--ghost btn--sm" data-act="new-place">+ 自己的地点</button>' +
       '<a class="btn btn--ghost btn--sm" href="#/trips">已保存</a></div></div>' +
       resume +
-      '<div class="areas3">' + cards + '</div>' +
-      '<div style="margin-top:22px" class="field field--search">' +
-      '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.4"/><path d="M10.4 10.4 14 14"/></svg>' +
-      '<label class="sr-only" for="planAsk">搜地点</label>' +
-      '<input class="input" id="planAsk" placeholder="搜地点，或输入「南澳」「潮州」「汕头」" autocomplete="off">' +
-      '</div>' +
-      '<hr class="hr">' +
-      '<div class="quick"><div class="quick__h"><b>一个一个挑</b><span>点一下加入，再点一下拿掉</span></div>' +
-      '<div class="filters" role="group" aria-label="筛选地点">' +
-      '<button type="button" class="fchip" data-f="all" aria-pressed="true">全部</button>' +
-      '<button type="button" class="fchip" data-f="free" aria-pressed="false">免费</button>' +
-      '<button type="button" class="fchip" data-f="indoor" aria-pressed="false">室内</button>' +
-      '<button type="button" class="fchip" data-f="food" aria-pressed="false">吃饭</button>' +
-      '<button type="button" class="fchip" data-f="custom" aria-pressed="false">我加的</button>' +
-      '</div>' +
-      '<div class="quick__wrap" id="quickWrap">' + chips + '</div>' +
-      '<p class="mono-sm quick__none" id="quickNone" hidden>没有符合条件的地点。</p></div>' +
-      '<div class="poi">' +
-      '<div class="poi__h"><b>本地 ' + allPlaces().length + ' 个不够，搜高德</b><span>限定潮汕范围；搜到就加进计划，和你自己加的地点一样</span></div>' +
-      '<div class="poi__row"><input class="input" id="poiQ" value="' + esc(POI.q) + '" placeholder="比如：陈慈黉故居、龙湖古寨、后宅菜市场" autocomplete="off">' +
+      '<div class="poitop">' +
+      '<div class="filters" role="group" aria-label="片区">' + tabs + '</div>' +
+      '<div class="poi__row" style="margin-top:12px">' +
+      '<input class="input" id="poiQ" value="' + esc(POI.q) + '" placeholder="搜地点名，比如：青澳湾、牌坊街、陈慈黉故居" autocomplete="off">' +
       '<button class="btn btn--primary btn--sm" data-act="poi-search">搜索</button></div>' +
-      '<div class="poi__list" id="poiList">' + poiListHTML() + '</div></div>' +
-      '<p class="mono-sm" style="margin-top:22px">' + allPlaces().length + ' 个地点 · 3 个地方 · 10 条车程</p>' +
+      '</div>' +
+      '<div class="poi__list" id="poiList" style="margin-top:14px">' + poiListHTML() + '</div>' +
+      '<p class="mono-sm" style="margin-top:22px">行程里 ' + n0 + ' 个地点 · 地点数据来自高德地图</p>' +
       '</div>';
   }
 
@@ -1295,20 +1282,13 @@ var lastRoute = '';
       S.open(v); go('#/trip'); render();
     } else if (what === 'dup-trip') {
       S.duplicate(v); toast('已复制一份'); go('#/trips'); render();
+    } else if (what === 'poi-area') {
+      POI.area = v || 'all';
+      fetchPoi('');
     } else if (what === 'poi-search') {
       var q = (document.getElementById('poiQ').value || '').trim();
-      if (!q) { toast('想搜什么地点？'); return; }
-      POI.q = q; POI.list = []; POI.err = ''; POI.loading = true; updatePoi();
-      fetch(API_BASE + '/api/poi?q=' + encodeURIComponent(q)).then(function (r) {
-        return r.json().then(function (j) { return { ok: r.ok, j: j }; });
-      }).then(function (o) {
-        POI.loading = false;
-        if (!o.ok) POI.err = (o.j && o.j.error) || '搜索失败，稍后再试';
-        else POI.list = (o.j && o.j.list) || [];
-        updatePoi();
-      }).catch(function () {
-        POI.loading = false; POI.err = '连不上服务，检查网络或稍后再试'; updatePoi();
-      });
+      if (!q && POI.area === 'all') { toast('选一个片区，或输入地点名'); return; }
+      fetchPoi(q);
     } else if (what === 'poi-add') {
       var pi = Number(act.getAttribute('data-i'));
       var px = POI.list[pi];
