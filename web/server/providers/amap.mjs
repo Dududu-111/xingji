@@ -55,6 +55,30 @@ async function getJsonRetry(url, { timeoutMs = 9000, retryQps = true } = {}) {
   }
 }
 
+function mapPoi(p) {
+  const [lon, lat] = String(p.location || '').split(',').map(Number);
+  const photos = Array.isArray(p.photos) ? p.photos.map((x) => (x && x.url) || '').filter(Boolean) : [];
+  const biz = p.biz_ext || {};
+  return {
+    id: 'amap-' + p.id,
+    name: p.name,
+    area: (p.adname || '').replace(/[区县市]$/, ''),
+    city: (p.cityname || p.pname || '').replace(/市$/, ''),
+    tag: p.type ? p.type.split(';').pop() : '',
+    type: p.type || '',
+    lon, lat,
+    address: p.address || '',
+    tel: Array.isArray(p.tel) ? (p.tel[0] || '') : (p.tel || ''),
+    photos,
+    rating: biz.rating || '',
+    cost: Number(biz.cost) || 0,
+    openTime: biz.open_time || '',
+    dur: 60, indoor: false, food: /餐饮|美食|小吃/.test(p.type || ''),
+    source: 'https://www.amap.com/place/' + p.id,
+    amap: true,
+  };
+}
+
 export async function poiSearch(keywords, city, limit = 20) {
   const key = need();
   const ck = 'poi:' + keywords + ':' + (city || '') + ':' + limit;
@@ -62,26 +86,28 @@ export async function poiSearch(keywords, city, limit = 20) {
   if (hit) return hit;
   const url = 'https://restapi.amap.com/v3/place/text?keywords=' + encodeURIComponent(keywords) +
     '&city=' + encodeURIComponent(city || '') + '&citylimit=' + (city ? 'true' : 'false') +
-    '&offset=' + Math.min(25, limit) + '&page=1&extensions=base&key=' + key;
+    '&offset=' + Math.min(25, limit) + '&page=1&extensions=all&key=' + key;
   const d = await getJsonRetry(url);
   if (d.status !== '1') throw new Error('高德 POI：' + (d.info || '失败'));
-  const list = (d.pois || []).map((p) => {
-    const [lon, lat] = String(p.location).split(',').map(Number);
-    return {
-      id: 'amap-' + p.id,
-      name: p.name,
-      area: (p.adname || '').replace(/[区县市]$/, ''),
-      city: (p.cityname || p.pname || '').replace(/市$/, ''),
-      tag: p.type ? p.type.split(';').pop() : '',
-      lon, lat,
-      address: p.address,
-      cost: 0, dur: 60, indoor: false, food: /餐饮|美食|小吃/.test(p.type || ''),
-      source: 'https://www.amap.com/place/' + p.id,
-      amap: true,
-    };
-  });
+  const list = (d.pois || []).map(mapPoi);
   cacheSet(ck, list);
   return list;
+}
+
+/* 分页搜索：返回 { list, count }，count 是高德给的命中总数 */
+export async function poiPage(keywords, city, page = 1, limit = 25) {
+  const key = need();
+  const ck = 'poip:' + keywords + ':' + (city || '') + ':' + page + ':' + limit;
+  const hit = cacheGet(ck);
+  if (hit) return hit;
+  const url = 'https://restapi.amap.com/v3/place/text?keywords=' + encodeURIComponent(keywords) +
+    '&city=' + encodeURIComponent(city || '') + '&citylimit=' + (city ? 'true' : 'false') +
+    '&offset=' + Math.min(25, limit) + '&page=' + page + '&extensions=all&key=' + key;
+  const d = await getJsonRetry(url);
+  if (d.status !== '1') throw new Error('高德 POI：' + (d.info || '失败'));
+  const out = { list: (d.pois || []).map(mapPoi), count: Number(d.count) || 0 };
+  cacheSet(ck, out);
+  return out;
 }
 
 export async function geocode(address, city) {

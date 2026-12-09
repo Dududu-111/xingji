@@ -22,13 +22,14 @@ import { CONFIG, providerStatus } from './config.mjs';
 import { search } from './providers/websearch.mjs';
 import { forecastFor } from './providers/weather.mjs';
 import { plan } from './planner.mjs';
-import { poiSearch } from './providers/amap.mjs';
+import { poiSearch, poiPage } from './providers/amap.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(here, '..');
 const HOST = CONFIG.host;
 const TRUST_PROXY = CONFIG.trustProxy;
 const RATE_PLAN = CONFIG.ratePlan;
+const RATE_POI = 30;
 const RATE_IO = 10;   // 搜索、天气等辅助接口，每分钟每 IP 10 次
 /* 前后端分开部署时，把前端域名写进来，逗号分隔；* 表示都放行（不推荐） */
 const CORS = CONFIG.cors.filter((o) => {
@@ -255,7 +256,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (p === '/api/search') {
-      if (!takeToken('io:' + ip, RATE_IO)) return send(res, 429, { error: '查得太快了' }, 'application/json; charset=utf-8', { 'retry-after': '60' });
+      if (!takeToken('poi:' + ip, RATE_POI)) return send(res, 429, { error: '搜得太快了，等一分钟' }, 'application/json; charset=utf-8', { 'retry-after': '60' });
       const q = String(url.searchParams.get('q') || '').slice(0, 80);
       if (!q.trim()) return send(res, 400, { error: '缺少 q' });
       return send(res, 200, await search(q, Math.min(10, Number(url.searchParams.get('n')) || 6)));
@@ -265,7 +266,7 @@ const server = http.createServer(async (req, res) => {
       if (!takeToken('io:' + ip, RATE_IO)) return send(res, 429, { error: '搜得太快了，等一分钟' }, 'application/json; charset=utf-8', { 'retry-after': '60' });
       const q = String(url.searchParams.get('q') || '').trim().slice(0, 30);
       const area = String(url.searchParams.get('area') || 'all').trim();
-      if (!q && area === 'all') return send(res, 400, { error: '选一个片区，或输入地点名' });
+      const page = Math.max(1, Math.min(20, Number(url.searchParams.get('page')) || 1));
       if (!providerStatus().amap) return send(res, 503, { error: '这个部署没有配高德 Key，搜不了地点' });
       const plan = area === 'chaozhou'
         ? { cities: ['潮州'], kw: q || '景点', test: (s2) => /湘桥|潮安|枫溪|饶平|潮州/.test(s2) }
@@ -276,10 +277,12 @@ const server = http.createServer(async (req, res) => {
             : { cities: ['汕头', '潮州'], kw: q || '景点', test: () => true };
       const seen = new Set();
       const list = [];
+      let total = 0;
       for (const city of plan.cities) {
         try {
-          const part = await poiSearch(plan.kw, city, 10);
-          for (const x of part) {
+          const part = await poiPage(plan.kw, city, page, 25);
+          total = Math.max(total, part.count);
+          for (const x of part.list) {
             const hay = (x.area || '') + (x.address || '') + (x.name || '') + (x.city || '');
             if (!(x.lat > 23.05 && x.lat < 24.0 && x.lon > 116.1 && x.lon < 117.3)) continue;
             if (!plan.test(hay)) continue;
@@ -293,12 +296,13 @@ const server = http.createServer(async (req, res) => {
       const clean = list
         .filter((x) => x.name && !bad.test(x.name) && !bad.test(x.tag || ''))
         .sort((a, b) => score(b) - score(a))
-        .slice(0, 12);
-      return send(res, 200, { list: clean });
+        .slice(0, 25);
+      const hasMore = page * 25 < total;
+      return send(res, 200, { list: clean, page, hasMore });
     }
 
     if (p === '/api/weather') {
-      if (!takeToken('io:' + ip, RATE_IO)) return send(res, 429, { error: '查得太快了' }, 'application/json; charset=utf-8', { 'retry-after': '60' });
+      if (!takeToken('poi:' + ip, RATE_POI)) return send(res, 429, { error: '搜得太快了，等一分钟' }, 'application/json; charset=utf-8', { 'retry-after': '60' });
       const place = String(url.searchParams.get('place') || '').slice(0, 24);
       if (!place.trim()) return send(res, 400, { error: '缺少 place' });
       return send(res, 200, await forecastFor(place));

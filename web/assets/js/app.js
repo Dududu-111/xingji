@@ -21,9 +21,14 @@
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
   }
 
-  /* 高德 POI 搜索：结果只存在内存，刷新就没了 */
+  /* 高德 POI 搜索：结果只存在内存，刷新就没了
+     页面结构：左列（吸顶搜索 + 可滚列表），右列（地图 + 详情）
+     列表滚到底继续拉下一页；再往下拖有阻尼回弹，但不影响吸顶搜索栏 */
   var API_BASE = (window.XJ_API_BASE || '').replace(/\/$/, '');
-  var POI = { area: 'all', q: '', list: [], loading: false, err: '' };
+  var POI = {
+    area: 'all', q: '', page: 1, list: [], loading: false, err: '',
+    hasMore: false, sel: -1, map: null, layer: null, markers: [], auto: false
+  };
 
   function poiArea(x) {
     var s = (x.area || '') + (x.address || '') + (x.name || '');
@@ -32,56 +37,285 @@
     return 'shantou';
   }
 
-  function poiListHTML() {
-    if (POI.loading) return '<p class="poi__tip">正在搜高德…</p>';
-    if (POI.err) return '<p class="poi__tip poi__tip--bad">' + esc(POI.err) + '</p>';
-    if (!POI.list.length) return '<p class="poi__tip">' + (POI.q ? '没搜到，换个说法试试。' : '搜到的地点会出现在这里，加进来就能排。') + '</p>';
-    return POI.list.map(function (x, i) {
-      return '<div class="poi__item"><div class="poi__b"><b>' + esc(x.name) + '</b>' +
-        '<span>' + esc([x.area, x.tag, x.address].filter(Boolean).join(' · ')) + '</span></div>' +
-        '<button class="btn btn--ghost btn--sm" data-poi-add="' + i + '">加入</button></div>';
+  function poiTabsHTML() {
+    var tabs = [['all', '全部'], ['nanao', '南澳'], ['chaozhou', '潮州'], ['shantou', '汕头']];
+    return tabs.map(function (x) {
+      return '<button type="button" class="fchip" data-poi-area="' + x[0] + '" aria-pressed="' + (POI.area === x[0]) + '">' + x[1] + '</button>';
     }).join('');
   }
 
-  function fetchPoi(q) {
-    POI.q = q || '';
-    POI.list = []; POI.err = ''; POI.loading = true;
+  function poiItemHTML(x, i) {
+    var on = POI.sel === i;
+    var photo = (x.photos && x.photos[0]) || '';
+    var meta = [x.area, x.tag, x.rating ? x.rating + ' 分' : '', x.cost ? '¥' + x.cost + '/人' : ''].filter(Boolean).join(' · ');
+    return '<div class="poi3__item' + (on ? ' is-on' : '') + '" data-poi-sel="' + i + '">' +
+      '<div class="poi3__thumb">' + (photo
+        ? '<img src="' + esc(photo) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.innerHTML=\'<span class=&quot;poi3__noimg&quot;>喵？</span>\'">'
+        : '<span class="poi3__noimg">喵？</span>') + '</div>' +
+      '<div class="poi3__body"><b>' + esc(x.name) + '</b>' +
+      '<span>' + esc(meta || '高德地点') + '</span>' +
+      '<em>' + esc(x.address || '') + '</em></div>' +
+      '<button class="btn btn--ghost btn--sm poi3__add" data-poi-add="' + i + '">加入</button></div>';
+  }
+
+  function poiListHTML() {
+    if (POI.loading && !POI.list.length) return '<p class="poi3__tip">正在搜高德…</p>';
+    var head = POI.err ? '<p class="poi3__tip poi3__tip--bad">' + esc(POI.err) + '</p>' : '';
+    if (!POI.list.length) {
+      return head + '<p class="poi3__tip">' + (POI.q ? '没搜到，换个说法试试。' : '这一带暂时没搜到景点。') + '</p>';
+    }
+    return head + POI.list.map(poiItemHTML).join('');
+  }
+
+  function poiEndHTML() {
+    if (POI.loading) return '';
+    if (POI.err) return '';
+    if (!POI.list.length) return '<div class="poi3__end">没结果喵 (｡•́︿•̀｡)</div>';
+    return POI.hasMore
+      ? '<div class="poi3__end poi3__end--more">继续往下滑，还有喵…</div>'
+      : '<div class="poi3__end">已经到底啦，没有更多了喵 (｡•́︿•̀｡)</div>';
+  }
+
+  function poiDetailHTML() {
+    var x = POI.list[POI.sel];
+    if (!x) {
+      return '<div class="poi3__dhint"><b>点一个地点</b><p>地图会定位到它，这里显示地址、电话、评分和图片。</p></div>';
+    }
+    var photos = (x.photos || []).slice(0, 3);
+    var rows = [
+      ['地址', x.address],
+      ['电话', x.tel],
+      ['评分', x.rating ? x.rating + ' 分' : ''],
+      ['人均', x.cost ? '¥' + x.cost : ''],
+      ['类型', x.type]
+    ].filter(function (r) { return r[1]; });
+    return '<div class="poi3__dhead"><b>' + esc(x.name) + '</b>' +
+      '<button class="poi3__close" type="button" data-poi-close aria-label="关闭">×</button></div>' +
+      '<div class="poi3__photos">' + (photos.length
+        ? photos.map(function (u, i) { return '<img src="' + esc(u) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">'; }).join('')
+        : '<div class="poi3__noimg poi3__noimg--big">找不到图片喵 (｡•́︿•̀｡)</div>') + '</div>' +
+      (rows.length ? '<dl class="poi3__dl">' + rows.map(function (r) {
+        return '<div><dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd></div>';
+      }).join('') + '</dl>' : '<p class="poi3__tip">高德也没给更多信息喵。</p>') +
+      '<div class="poi3__dacts"><button class="btn btn--primary btn--sm" data-poi-add="' + POI.sel + '">加入行程</button>' +
+      '<a class="btn btn--ghost btn--sm" href="' + esc(x.source || '#') + '" target="_blank" rel="noopener">在高德打开</a></div>';
+  }
+
+  function poiPaint() {
+    var list = document.getElementById('poiList');
+    var end = document.getElementById('poiEnd');
+    var detail = document.getElementById('poiDetail');
+    if (!list) return;
+    var pane = document.getElementById('poiPane');
+    var top = pane ? pane.scrollTop : 0;
+    list.innerHTML = poiListHTML();
+    if (end) end.innerHTML = poiEndHTML();
+    if (detail) detail.innerHTML = poiDetailHTML();
+    if (pane) pane.scrollTop = top;
+    poiDrawMarkers();
+  }
+
+  function poiSelected(i) {
+    POI.sel = i;
+    var side = document.querySelector('.poi3__side');
+    if (side) side.classList.add('is-open');
+    poiPaint();
+    var x = POI.list[i];
+    if (x && POI.map) {
+      POI.map.flyTo([x.lat, x.lon], Math.max(POI.map.getZoom(), 14), { duration: 0.5 });
+      var mk = POI.markers[i];
+      if (mk) mk.openPopup();
+    }
+  }
+
+  function poiAdd(i) {
+    var x = POI.list[i];
+    if (!x) return;
+    var got = S.addPlace({
+      name: x.name, area: poiArea(x), tag: x.tag || '高德', dur: x.dur || 60,
+      cost: x.cost || 0, indoor: !!x.indoor, food: !!x.food, note: x.address || ''
+    });
+    toast('已加入 ' + got.name, true);
     render();
-    var url = API_BASE + '/api/poi?area=' + encodeURIComponent(POI.area) + '&q=' + encodeURIComponent(POI.q);
+  }
+
+  function poiFetch(area, q, page, reset) {
+    if (reset) {
+      POI.area = area; POI.q = q || ''; POI.page = 1;
+      POI.list = []; POI.hasMore = false; POI.sel = -1; POI.err = '';
+    }
+    POI.loading = true;
+    poiPaint();
+    var url = API_BASE + '/api/poi?area=' + encodeURIComponent(POI.area) +
+      '&q=' + encodeURIComponent(POI.q) + '&page=' + page;
     fetch(url).then(function (r) {
       return r.json().then(function (j) { return { ok: r.ok, j: j }; });
     }).then(function (o) {
       POI.loading = false;
-      if (!o.ok) POI.err = (o.j && o.j.error) || '搜索失败，稍后再试';
-      else POI.list = (o.j && o.j.list) || [];
-      updatePoi();
+      if (!o.ok) { POI.err = (o.j && o.j.error) || '搜索失败，稍后再试'; poiPaint(); return; }
+      var add = (o.j && o.j.list) || [];
+      POI.list = page === 1 ? add : POI.list.concat(add);
+      POI.hasMore = !!(o.j && o.j.hasMore);
+      POI.page = page + 1;
+      if (page === 1) {
+        POI.sel = -1;
+        if (POI.map) {
+          var pts = POI.list.filter(function (x) { return x.lat && x.lon; }).map(function (x) { return [x.lat, x.lon]; });
+          if (pts.length) POI.map.fitBounds(pts, { padding: [24, 24], maxZoom: 14 });
+        }
+      }
+      poiPaint();
     }).catch(function () {
-      POI.loading = false; POI.err = '连不上服务，检查网络或稍后再试'; updatePoi();
+      POI.loading = false; POI.err = '连不上服务，检查网络或稍后再试'; poiPaint();
     });
   }
 
-  /* POI 面板用独立监听，避免和主委托链上其它分支打架 */
+  /* ---------- 地图 ---------- */
+  function poiInitMap() {
+    var box = document.getElementById('poiMap');
+    if (!box || typeof L === 'undefined') return;
+    if (POI.map) { try { POI.map.remove(); } catch (e) {} POI.map = null; POI.markers = []; }
+    POI.map = L.map(box, { zoomControl: true, scrollWheelZoom: false, attributionControl: false }).setView([23.45, 116.75], 10);
+    var amap = L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+      subdomains: ['1', '2', '3', '4'], maxZoom: 18
+    });
+    var osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 });
+    var errs = 0;
+    amap.on('tileerror', function () { if (++errs === 3) { POI.map.removeLayer(amap); osm.addTo(POI.map); } });
+    amap.addTo(POI.map);
+    L.control.attribution({ prefix: false }).addTo(POI.map).addAttribution('地图 © 高德 / OSM');
+  }
+
+  function poiDrawMarkers() {
+    if (!POI.map) return;
+    if (POI.layer) { POI.map.removeLayer(POI.layer); POI.layer = null; }
+    POI.markers = [];
+    var group = L.layerGroup().addTo(POI.map);
+    var buckets = {};
+    POI.list.slice(0, 80).forEach(function (x, i) {
+      if (!x.lat || !x.lon) return;
+      var k = Math.round(x.lat * 100) + ',' + Math.round(x.lon * 100);
+      if (!buckets[k]) buckets[k] = { pts: [], idx: [], lat: x.lat, lon: x.lon };
+      buckets[k].pts.push(x); buckets[k].idx.push(i);
+    });
+    Object.keys(buckets).forEach(function (k) {
+      var g = buckets[k];
+      if (g.pts.length === 1) {
+        var i = g.idx[0];
+        poiPin(group, g.pts[0], i, POI.sel === i, 1);
+      } else {
+        var icon = L.divIcon({
+          className: 'poi3__pin is-cluster',
+          html: '<span>' + g.pts.length + '</span>',
+          iconSize: [34, 34], iconAnchor: [17, 17]
+        });
+        var mk = L.marker([g.lat, g.lon], { icon: icon }).addTo(group);
+        mk.on('click', function () {
+          var b = L.latLngBounds(g.pts.map(function (x) { return [x.lat, x.lon]; }));
+          POI.map.fitBounds(b, { padding: [30, 30], maxZoom: 16 });
+        });
+      }
+    });
+    if (POI.sel >= 0 && POI.list[POI.sel]) {
+      var s0 = POI.list[POI.sel];
+      if (s0.lat && s0.lon) poiPin(group, s0, POI.sel, true, 1, true);
+    }
+    POI.layer = group;
+  }
+
+  function poiPin(group, x, i, on, n, force) {
+    var icon = L.divIcon({
+      className: 'poi3__pin' + (on ? ' is-on' : ''),
+      html: '<span>' + (i + 1) + '</span>',
+      iconSize: on ? [34, 34] : [26, 26],
+      iconAnchor: on ? [17, 17] : [13, 13]
+    });
+    var mk = L.marker([x.lat, x.lon], { icon: icon, title: x.name, zIndexOffset: on ? 500 : 0 }).addTo(group);
+    mk.on('click', function () { poiSelected(i); });
+    if (!on) mk.bindPopup(esc(x.name));
+    POI.markers[i] = mk;
+  }
+
+  /* ---------- 列表滚动：触底加载 + 阻尼回弹 ---------- */
+  function poiBindPane() {
+    var pane = document.getElementById('poiPane');
+    var inner = document.getElementById('poiInner');
+    var end = document.getElementById('poiEnd');
+    if (!pane || !inner) return;
+
+    if ('IntersectionObserver' in window && end) {
+      var io = new IntersectionObserver(function (es) {
+        if (!es[0].isIntersecting) return;
+        if (POI.loading || !POI.hasMore) return;
+        poiFetch(POI.area, POI.q, POI.page, false);
+      }, { root: pane, rootMargin: '0px 0px 120px 0px' });
+      io.observe(end);
+    }
+
+    var pull = 0, timer = 0, touching = false, startY = 0;
+
+    function atBottom() { return pane.scrollTop + pane.clientHeight >= pane.scrollHeight - 2; }
+    function apply(v) {
+      pull = Math.max(0, Math.min(72, v));
+      inner.style.transform = pull ? 'translateY(' + (-pull * 0.55) + 'px)' : '';
+    }
+    function release() {
+      if (!pull) return;
+      inner.style.transition = 'transform .5s cubic-bezier(.22,.9,.32,1)';
+      inner.style.transform = '';
+      pull = 0;
+      setTimeout(function () { inner.style.transition = ''; }, 520);
+    }
+    function later() { clearTimeout(timer); timer = setTimeout(release, 160); }
+
+    pane.addEventListener('wheel', function (e) {
+      if (e.deltaY <= 0 || !atBottom()) return;
+      e.preventDefault();
+      apply(pull + e.deltaY * 0.6);
+      later();
+    }, { passive: false });
+
+    pane.addEventListener('touchstart', function (e) {
+      touching = atBottom(); startY = e.touches[0].clientY;
+    }, { passive: true });
+    pane.addEventListener('touchmove', function (e) {
+      if (!touching || !atBottom()) return;
+      var dy = e.touches[0].clientY - startY;
+      if (dy > 0) { e.preventDefault(); apply(dy * 0.5); }
+    }, { passive: false });
+    pane.addEventListener('touchend', function () { touching = false; release(); }, { passive: true });
+  }
+
+  function poiBindPage() {
+    poiInitMap();
+    poiDrawMarkers();
+    poiBindPane();
+    if (!POI.list.length && !POI.loading && !POI.auto) {
+      POI.auto = true;
+      poiFetch(POI.area, POI.q, 1, true);
+    }
+  }
+
   document.addEventListener('click', function (e) {
     var tab = e.target.closest('[data-poi-area]');
-    if (tab) { POI.area = tab.getAttribute('data-poi-area') || 'all'; fetchPoi(''); return; }
+    if (tab) {
+      var a = tab.getAttribute('data-poi-area') || 'all';
+      POI.area = a; POI.q = ''; POI.auto = true; POI.list = []; POI.page = 1;
+      render(); poiFetch(a, '', 1, true); return;
+    }
     if (e.target.closest('#poiGo')) {
       var q = (document.getElementById('poiQ').value || '').trim();
-      if (!q && POI.area === 'all') { toast('选一个片区，或输入地点名'); return; }
-      fetchPoi(q); return;
+      POI.auto = true; render(); poiFetch(POI.area, q, 1, true); return;
     }
     var add = e.target.closest('[data-poi-add]');
-    if (add) {
-      var x = POI.list[Number(add.getAttribute('data-poi-add'))];
-      if (!x) return;
-      var got = S.addPlace({ name: x.name, area: poiArea(x), tag: x.tag || '高德', dur: x.dur || 60, cost: x.cost || 0, indoor: !!x.indoor, food: !!x.food, note: x.address || '' });
-      toast('已加入 ' + got.name, true); render(); return;
+    if (add) { e.preventDefault(); poiAdd(Number(add.getAttribute('data-poi-add'))); return; }
+    var sel = e.target.closest('[data-poi-sel]');
+    if (sel) { poiSelected(Number(sel.getAttribute('data-poi-sel'))); return; }
+    if (e.target.closest('[data-poi-close]')) {
+      var side = document.querySelector('.poi3__side');
+      if (side) side.classList.remove('is-open');
     }
   }, true);
-
-  function updatePoi() {
-    var box = document.getElementById('poiList');
-    if (box) box.innerHTML = poiListHTML();
-  }
 
   /* 分享进来的行程：只读预览，不碰本地数据 */
   var lastShareHash = '';
@@ -342,7 +576,7 @@
       '</div></div>';
   }
 
-  function viewPlan() {
+  function viewPlan__old() {
     var t = tripNow();
     var plan = S.plan();
     var n0 = t ? t.picks.length : 0;
@@ -1067,6 +1301,31 @@
       '<p class="tip">这份行程是 AI 按公开资料排的。要改时间、换地点，用「地点」重新排一份也行。</p>';
   }
 
+  function viewPlan() {
+    var trip = tripNow();
+    var bar = trip && trip.picks && trip.picks.length
+      ? '<a class="poi3__bar" href="#/trip">继续排 · ' + trip.picks.length + ' 个地点 · 人均 ¥' + S.plan().per + ' <span>去排时间 →</span></a>'
+      : '';
+    return '<div class="poi3">' +
+      '<section class="poi3__col">' +
+        '<header class="poi3__head">' +
+          '<div class="poi3__title"><h1>搜地点</h1><p>地点来自高德，范围限定在潮汕。选片区，或直接搜名字。</p></div>' +
+          bar +
+          '<div class="poi3__tabs">' + poiTabsHTML() + '</div>' +
+          '<div class="poi3__search"><input class="input" id="poiQ" type="search" autocomplete="off" placeholder="搜地点名字，比如：陈慈黉故居、龙湖古寨" value="' + esc(POI.q) + '">' +
+          '<button class="btn btn--primary btn--sm" id="poiGo" type="button">搜索</button></div>' +
+        '</header>' +
+        '<div class="poi3__pane" id="poiPane"><div class="poi3__inner" id="poiInner">' +
+          '<div id="poiList" class="poi3__list">' + poiListHTML() + '</div>' +
+          '<div id="poiEnd" class="poi3__end-wrap">' + poiEndHTML() + '</div>' +
+        '</div></div>' +
+      '</section>' +
+      '<aside class="poi3__side"><div id="poiMap" class="poi3__map"></div>' +
+      '<div class="poi3__detail" id="poiDetail">' + poiDetailHTML() + '</div>' +
+      '<button class="poi3__sheetclose" type="button" data-poi-close aria-label="收起">收起</button></aside>' +
+    '</div>';
+  }
+
 var lastRoute = '';
   function render() {
     var r = params();
@@ -1107,6 +1366,8 @@ var lastRoute = '';
     else if (r.name === 'trips') view.innerHTML = viewTrips();
     else if (r.name === 'me') view.innerHTML = viewMe();
     else view.innerHTML = viewPlan();
+
+    if (r.name === 'plan') poiBindPage();
 
     var __bar = draftBar();
     if (__bar) view.insertAdjacentHTML('beforeend', __bar);
