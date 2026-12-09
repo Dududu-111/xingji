@@ -125,7 +125,8 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
     '<div class="ai" id="ai">' +
       '<section class="card ai__ask">' +
         '<label class="ai__label" for="aiBrief">这次想怎么玩</label>' +
-        '<textarea class="input ai__brief" id="aiBrief" rows="3" placeholder="比如：潮州，想看古迹，慢慢逛，中午坐下吃一顿"></textarea>' +
+        '<div class="ai__field" id="aiPhWrap"><span class="ai__ph" id="aiPh" aria-hidden="true">比如：潮州，想看古迹，慢慢逛，中午坐下吃一顿</span>' +
+          '<textarea class="input ai__brief" id="aiBrief" rows="3" placeholder="" aria-label="这次想怎么玩"></textarea></div>' +
         chipsHTML({ days: '', people: '', budget: '', date: iso }) +
         '<div class="ai__act">' +
           '<button class="btn btn--primary" id="aiGo" type="button">开始规划</button>' +
@@ -145,7 +146,8 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
         '<header><b>和 AI 说</b><span>点行尾「不要」去掉地点，再说一句想怎么改</span></header>' +
         '<div class="ai__msgs" id="aiMsgs"></div>' +
         '<div class="ai__compose">' +
-          '<textarea class="input" id="aiNote" rows="2" placeholder="比如：别排爬山，想多看海；晚上早点回"></textarea>' +
+          '<div class="ai__field ai__field--sm" id="aiNoteWrap"><span class="ai__ph" id="aiNotePh" aria-hidden="true">比如：别排爬山，想多看海；晚上早点回</span>' +
+            '<textarea class="input" id="aiNote" rows="2" placeholder="" aria-label="想怎么改"></textarea></div>' +
           '<div class="ai__compose-row">' +
             '<button class="btn btn--primary btn--sm" id="aiSideSend" type="button">发送修改</button>' +
             '<button class="btn btn--ghost btn--sm" id="aiSideAgain" type="button">全部重排</button>' +
@@ -549,6 +551,28 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
     '雨天备一个室内的地方',
   ];
 
+  function swapPh(el, text) {
+    if (!el || el.textContent === text) return;
+    el.classList.add('is-fade');
+    setTimeout(function () {
+      el.textContent = text;
+      el.classList.remove('is-fade');
+    }, 260);
+  }
+
+  function bindPh(wrapId, taSel, phSel) {
+    var wrap = document.getElementById(wrapId);
+    var ta = document.querySelector(taSel);
+    var ph = document.querySelector(phSel);
+    if (!wrap || !ta) return;
+    var upd = function () { wrap.classList.toggle('is-off', !!ta.value.trim() || document.activeElement === ta); };
+    ta.addEventListener('input', upd);
+    ta.addEventListener('focus', upd);
+    ta.addEventListener('blur', upd);
+    upd();
+    return { wrap: wrap, ta: ta, ph: ph };
+  }
+
   function mount() {
     if (!ONLINE_BOUND) { window.addEventListener('online', onOnline); ONLINE_BOUND = true; }
     var host = document.getElementById('view');
@@ -569,6 +593,8 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
     $('#aiGo').addEventListener('click', run);
     $('#aiSideSend').addEventListener('click', function () { revise(false); });
     $('#aiSideAgain').addEventListener('click', function () { revise(true); });
+    var bid = bindPh('aiPhWrap', '#aiBrief', '#aiPh');
+    var nid = bindPh('aiNoteWrap', '#aiNote', '#aiNotePh');
     var noteEl = $('#aiNote');
     var ni = Math.floor(Math.random() * NOTE_SAMPLES.length);
     if (noteEl) {
@@ -576,7 +602,7 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
         if (!document.body.contains(noteEl)) { clearInterval(rotateNote); return; }
         if (document.hidden || noteEl.value.trim() || document.activeElement === noteEl) return;
         ni = (ni + 1) % NOTE_SAMPLES.length;
-        noteEl.placeholder = '比如：' + NOTE_SAMPLES[ni];
+        swapPh(document.getElementById('aiNotePh'), '比如：' + NOTE_SAMPLES[ni]);
       }, 5000);
     }
     $('#aiNote').addEventListener('keydown', function (ev) {
@@ -603,7 +629,7 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
         if (!document.body.contains(briefEl)) { clearInterval(rotateBrief); return; }
         if (document.hidden || briefEl.value.trim() || document.activeElement === briefEl) return;
         bi = (bi + 1) % START_SAMPLES.length;
-        briefEl.placeholder = '比如：' + START_SAMPLES[bi];
+        swapPh(document.getElementById('aiPh'), '比如：' + START_SAMPLES[bi]);
       }, 6000);
     }
     var si = 0;

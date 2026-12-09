@@ -322,3 +322,16 @@
   .ai__jump { display: inline-flex; }
   .ai__side { scroll-margin-top: 72px; }
 }
+
+
+/* 轮换示例：用覆盖层做淡入淡出（原生 placeholder 不能过渡） */
+.ai__field { position: relative; display: block; }
+.ai__ph {
+  position: absolute; left: 13px; top: 11px; right: 13px;
+  pointer-events: none; color: var(--ink-5);
+  font-size: 15px; line-height: 1.75;
+  opacity: 1; transition: opacity .28s ease;
+}
+.ai__ph.is-fade { opacity: 0; }
+.ai__field.is-off .ai__ph { opacity: 0; }
+.ai__field--sm .ai__ph { font-size: 13.5px; line-height: 1.7; }
