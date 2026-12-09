@@ -125,12 +125,7 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
     '<div class="ai" id="ai">' +
       '<section class="card ai__ask">' +
         '<label class="ai__label" for="aiBrief">这次想怎么玩</label>' +
-        '<textarea class="input ai__brief" id="aiBrief" rows="3" placeholder="比如：南澳两天，喜欢海边和拍照，两个女生，预算一人 400，节奏轻松"></textarea>' +
-        '<div class="ai__samples">' +
-          '<button type="button" class="ai__sample" data-sample="南澳两天，喜欢海边和拍照，两个女生，预算一人 400，节奏轻松">南澳两天 · 海边拍照</button>' +
-          '<button type="button" class="ai__sample" data-sample="潮州一日，想看古迹、吃一顿牛肉火锅，两个人，人均 200">潮州一日 · 古迹和牛肉</button>' +
-          '<button type="button" class="ai__sample" data-sample="带爸妈去汕头半天，不想走太多路，吃饭要能坐下来，人均 150">汕头半天 · 陪爸妈</button>' +
-        '</div>' +
+        '<textarea class="input ai__brief" id="aiBrief" rows="3" placeholder="比如：潮州，想看古迹，慢慢逛，中午坐下吃一顿"></textarea>' +
         chipsHTML({ days: '', people: '', budget: '', date: iso }) +
         '<div class="ai__act">' +
           '<button class="btn btn--primary" id="aiGo" type="button">开始规划</button>' +
@@ -536,6 +531,24 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
     run({ revise: true, note: note, keep: keep, drop: drop });
   }
 
+  var NOTE_SAMPLES = [
+    '少走路，下午留时间喝茶',
+    '别排爬山，想多看海',
+    '想拍老建筑，光线柔和的时候去',
+    '早上想睡到自然醒，九点半再出门',
+    '中午要能坐下来吃一顿，不赶时间',
+    '怕晒，多安排室内和树荫',
+    '想逛菜市场和巷子，不想只去景区',
+    '节奏松一点，每个地方多待一会儿',
+    '想找能看到日落的地方',
+    '不想走回头路',
+    '晚上想早点回，别超过九点',
+    '想试试本地小吃，别只去连锁店',
+    '有老人同行，台阶少一点',
+    '每天留一两个小时自由逛',
+    '雨天备一个室内的地方',
+  ];
+
   function mount() {
     if (!ONLINE_BOUND) { window.addEventListener('online', onOnline); ONLINE_BOUND = true; }
     var host = document.getElementById('view');
@@ -556,17 +569,48 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
     $('#aiGo').addEventListener('click', run);
     $('#aiSideSend').addEventListener('click', function () { revise(false); });
     $('#aiSideAgain').addEventListener('click', function () { revise(true); });
+    var noteEl = $('#aiNote');
+    var ni = Math.floor(Math.random() * NOTE_SAMPLES.length);
+    if (noteEl) {
+      var rotateNote = setInterval(function () {
+        if (!document.body.contains(noteEl)) { clearInterval(rotateNote); return; }
+        if (document.hidden || noteEl.value.trim() || document.activeElement === noteEl) return;
+        ni = (ni + 1) % NOTE_SAMPLES.length;
+        noteEl.placeholder = '比如：' + NOTE_SAMPLES[ni];
+      }, 5000);
+    }
     $('#aiNote').addEventListener('keydown', function (ev) {
       if ((ev.metaKey || ev.ctrlKey) && ev.key === 'Enter') { ev.preventDefault(); revise(false); }
     });
+    var START_SAMPLES = [
+      '南澳，喜欢海边和拍照，节奏慢一点',
+      '南澳，想看日落，不想走太多路',
+      '潮州，想看古迹，慢慢逛，中午坐下吃一顿',
+      '潮州，想吃牛肉火锅和粿条，别排太满',
+      '汕头，想逛老城和小巷子，吃点本地小吃',
+      '汕头，带爸妈，台阶少一点，吃饭能坐下来',
+      '南澳，怕晒，多安排树荫和室内',
+      '潮州，想拍老建筑，光线柔和的时候去',
+      '汕头，想坐轮渡看海，晚上早点回',
+      '南澳，早上想睡到自然醒，九点半以后出门',
+      '潮州，想逛菜市场，看看本地人吃什么',
+      '汕头，留一两个小时自由逛，不赶',
+    ];
+    var bi = 0;
+    var briefEl = $('#aiBrief');
+    if (briefEl) {
+      var rotateBrief = setInterval(function () {
+        if (!document.body.contains(briefEl)) { clearInterval(rotateBrief); return; }
+        if (document.hidden || briefEl.value.trim() || document.activeElement === briefEl) return;
+        bi = (bi + 1) % START_SAMPLES.length;
+        briefEl.placeholder = '比如：' + START_SAMPLES[bi];
+      }, 6000);
+    }
+    var si = 0;
     $('#aiSample').addEventListener('click', function () {
-      var samples = [
-        '南澳两天，喜欢海边和拍照，两个女生，预算一人 400，节奏轻松',
-        '潮州一日，想看古迹和吃牛肉火锅，两个人，人均 200',
-        '汕头半天，带爸妈，不想走太多路，想看看老城和吃粿条',
-      ];
+      si = (si + 1) % START_SAMPLES.length;
       var b = $('#aiBrief');
-      b.value = samples[Math.floor(Math.random() * samples.length)];
+      b.value = START_SAMPLES[si];
       b.focus();
     });
     $('#aiBrief').addEventListener('keydown', function (e) {
