@@ -278,10 +278,12 @@ const server = http.createServer(async (req, res) => {
       const seen = new Set();
       const list = [];
       let total = 0;
+      let rawN = 0;
       for (const city of plan.cities) {
         try {
           const part = await poiPage(plan.kw, city, page, 25);
           total = Math.max(total, part.count);
+          rawN += part.list.length;
           for (const x of part.list) {
             const hay = (x.area || '') + (x.address || '') + (x.name || '') + (x.city || '');
             if (!(x.lat > 23.05 && x.lat < 24.0 && x.lon > 116.1 && x.lon < 117.3)) continue;
@@ -297,7 +299,7 @@ const server = http.createServer(async (req, res) => {
         .filter((x) => x.name && !bad.test(x.name) && !bad.test(x.tag || ''))
         .sort((a, b) => score(b) - score(a))
         .slice(0, 25);
-      const hasMore = page * 25 < total;
+      const hasMore = rawN >= 25 && page < 20 && page * 25 < total;
       return send(res, 200, { list: clean, page, hasMore });
     }
 

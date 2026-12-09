@@ -175,7 +175,7 @@
       if (!o.ok) { POI.err = (o.j && o.j.error) || '搜索失败，稍后再试'; poiPaint(); return; }
       var add = (o.j && o.j.list) || [];
       POI.list = page === 1 ? add : POI.list.concat(add);
-      POI.hasMore = !!(o.j && o.j.hasMore);
+      POI.hasMore = !!(o.j && o.j.hasMore) && add.length > 0;
       POI.page = page + 1;
       if (page === 1) {
         POI.sel = -1;
