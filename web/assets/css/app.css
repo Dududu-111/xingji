@@ -1544,3 +1544,5 @@ textarea.input { height: auto; padding: 10px 12px; line-height: 1.7; }
   .poi3__close { display: block; }
   .poi3__sheetclose { display: block; position: absolute; top: 8px; right: 14px; border: 0; background: transparent; color: var(--muted); font-size: 12px; }
 }
+
+.poi3__thumb--err::after { content: '喵？'; font-size: 11px; color: var(--muted); }

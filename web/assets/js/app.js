@@ -50,7 +50,7 @@
     var meta = [x.area, x.tag, x.rating ? x.rating + ' 分' : '', x.cost ? '¥' + x.cost + '/人' : ''].filter(Boolean).join(' · ');
     return '<div class="poi3__item' + (on ? ' is-on' : '') + '" data-poi-sel="' + i + '">' +
       '<div class="poi3__thumb">' + (photo
-        ? '<img src="' + esc(photo) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.innerHTML=\'<span class=&quot;poi3__noimg&quot;>喵？</span>\'">'
+        ? '<img src="' + esc(photo) + '" alt="" loading="lazy" referrerpolicy="no-referrer">'
         : '<span class="poi3__noimg">喵？</span>') + '</div>' +
       '<div class="poi3__body"><b>' + esc(x.name) + '</b>' +
       '<span>' + esc(meta || '高德地点') + '</span>' +
@@ -92,13 +92,26 @@
     return '<div class="poi3__dhead"><b>' + esc(x.name) + '</b>' +
       '<button class="poi3__close" type="button" data-poi-close aria-label="关闭">×</button></div>' +
       '<div class="poi3__photos">' + (photos.length
-        ? photos.map(function (u, i) { return '<img src="' + esc(u) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">'; }).join('')
+        ? photos.map(function (u, i) { return '<img src="' + esc(u) + '" alt="" loading="lazy" referrerpolicy="no-referrer">'; }).join('')
         : '<div class="poi3__noimg poi3__noimg--big">找不到图片喵 (｡•́︿•̀｡)</div>') + '</div>' +
       (rows.length ? '<dl class="poi3__dl">' + rows.map(function (r) {
         return '<div><dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd></div>';
       }).join('') + '</dl>' : '<p class="poi3__tip">高德也没给更多信息喵。</p>') +
       '<div class="poi3__dacts"><button class="btn btn--primary btn--sm" data-poi-add="' + POI.sel + '">加入行程</button>' +
       '<a class="btn btn--ghost btn--sm" href="' + esc(x.source || '#') + '" target="_blank" rel="noopener">在高德打开</a></div>';
+  }
+
+  function poiImgFallback(root) {
+    if (!root) return;
+    [].forEach.call(root.querySelectorAll('img'), function (im) {
+      im.onerror = function () {
+        if (im.closest('.poi3__thumb')) {
+          im.parentNode.innerHTML = '<span class="poi3__noimg">喵？</span>';
+        } else {
+          im.style.display = 'none';
+        }
+      };
+    });
   }
 
   function poiPaint() {
@@ -109,8 +122,9 @@
     var pane = document.getElementById('poiPane');
     var top = pane ? pane.scrollTop : 0;
     list.innerHTML = poiListHTML();
+    poiImgFallback(list);
     if (end) end.innerHTML = poiEndHTML();
-    if (detail) detail.innerHTML = poiDetailHTML();
+    if (detail) { detail.innerHTML = poiDetailHTML(); poiImgFallback(detail); }
     if (pane) pane.scrollTop = top;
     poiDrawMarkers();
   }
