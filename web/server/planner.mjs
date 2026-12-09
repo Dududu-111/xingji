@@ -39,6 +39,7 @@ const MEAL = 35; // 没排到明确餐馆时的午饭估算人均
 
 const pad = (n) => String(n).padStart(2, '0');
 const hhmm = (m) => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
+const toMin = (v) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(v || '').trim()); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 const money = (n) => '¥' + Math.round(n);
 const isoOf = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 function addDays(iso, n) {
@@ -100,9 +101,9 @@ export async function parseBrief(brief, chips = {}, opts = {}) {
           role: 'system',
           content:
             '你是行程需求解析器。只输出 JSON：{"destination":string,"days":number,"people":number,"budget":number,' +
-            '"pace":"轻松|标准|紧凑","interests":string[],"transport":"公交+步行|打车|自驾","mustSee":string[],"avoid":string[]}。' +
+            '"pace":"轻松|标准|紧凑","interests":string[],"transport":"公交+步行|打车|自驾","mustSee":string[],"avoid":string[],"arrive":"HH:MM|null","leave":"HH:MM|null"}。' +
             'destination 只写地名（如「南澳」「潮州」）；budget 必须是【人均】预算（元），用户说「一共/总共」才给总额；' +
-            '不确定的给空字符串或 0，不要编造。',
+            '只提取用户明确说出的硬约束：没说的一律给 null（arrive/leave/walkLimit）或空数组，不要推测。',
         },
         { role: 'user', content: text || '（用户没写字，只选了选项）' },
       ], { temperature: 0.1, signal: opts.signal || AbortSignal.timeout(20000) });
@@ -121,6 +122,8 @@ export async function parseBrief(brief, chips = {}, opts = {}) {
         if (d.pace) out.pace = d.pace;
         if (Array.isArray(d.interests) && d.interests.length) out.interests = [...new Set([...out.interests, ...d.interests])];
         if (d.transport) out.transport = d.transport;
+        out.arrive = /^\d{1,2}:\d{2}$/.test(d.arrive || '') ? d.arrive : null;
+        out.leave = /^\d{1,2}:\d{2}$/.test(d.leave || '') ? d.leave : null;
         out.mustSee = Array.isArray(d.mustSee) ? d.mustSee.filter(Boolean).slice(0, 4) : [];
         out.avoid = Array.isArray(d.avoid) ? d.avoid.filter(Boolean).slice(0, 4) : [];
         out.parsedBy = r.model;
@@ -128,6 +131,8 @@ export async function parseBrief(brief, chips = {}, opts = {}) {
     } catch (e) { /* 解析失败就让规则继续 */ }
   }
 
+  const ALIAS = { 看海: '海边', 逛街: '商场', 购物: '商场', 商城: '商场', 海滨: '海边', 沙滩: '海边', 摄影: '拍照', 吃饭: '美食', 逛吃: '美食', 博物馆: '室内' };
+  out.interests = [...new Set(out.interests.map((it) => ALIAS[it] || it))];
   out.days = Math.min(7, Math.max(1, out.days || 2));
   out.people = Math.min(10, Math.max(1, out.people || 2));
   out.date = out.date || isoOf(new Date());
@@ -211,7 +216,7 @@ async function recall(brief, log) {
 }
 
 /* 让模型从候选里选点（候选接地，只能选名单内的） */
-async function selectByLLM(brief, cands, log) {
+async function selectByLLM(brief, cands, log, attempt = 0, extra = '') {
   if (!llmReady() || !cands.length) return cands;
   const byId = new Map(cands.map((p) => [p.id, p]));
   const short = cands.slice(0, 30).map((p) => ({
@@ -221,6 +226,7 @@ async function selectByLLM(brief, cands, log) {
   const sys = '你是行程选点器。只能从 candidates 里选，不得新增或编造地名。' +
     '规则：1) 用户每个偏好至少选 1 个；2) 同一片区的点位尽量排在一起；' +
     '3) 每天选点数按节奏：轻松 2 个、标准 3 个、紧凑 4 个；4) mustSee 必须保留，avoid 必须排除；' +
+    (extra ? extra + ' ' : '') +
     '5) 只输出 JSON：{"picks":[{"id":"...","why":"20字内理由","role":"must|optional"}],' +
     '"dropped":[{"id":"...","why":"..."}],"conflicts":["..."]}';
   const user = JSON.stringify({
@@ -243,6 +249,17 @@ async function selectByLLM(brief, cands, log) {
       if (x.why && !p.why) p.why = String(x.why).slice(0, 40);
       p.role = x.role === 'must' ? 'must' : 'optional';
     });
+    const missing = (brief.interests || []).filter((it) => !ok.some((x) => {
+      const p = byId.get(x.id);
+      const hay = p.name + ' ' + (p.tag || '');
+      return (PREF_WORDS[it] || []).some((w) => hay.includes(w));
+    }));
+    if (missing.length && attempt < 1) {
+      log('漏了 ' + missing.join('、') + '，再选一次');
+      return selectByLLM(brief, cands, log, attempt + 1,
+        '上次漏了：' + missing.join('、') + '，这次每个都必须至少选一个。');
+    }
+    if (missing.length) log('仍然没选到：' + missing.join('、'));
     const rest = cands.filter((p) => p._llmRank === undefined);
     const out = [...ok.map((x) => byId.get(x.id)), ...rest];
     const names = ok.slice(0, 4).map((x) => byId.get(x.id).name).join('、');
@@ -712,9 +729,20 @@ export async function plan(briefText, chips, onLog = () => {}, opts = {}) {
     },
   ];
 
+  if (brief.leave) {
+    const lm = toMin(brief.leave);
+    const endMax = Math.max(...dayPlans.map((d) => d.endMin));
+    checks.push({
+      id: 'leave', label: '返程时间', ok: !lm || endMax <= lm,
+      detail: !lm ? '没看懂你说的返程时间' :
+        endMax <= lm ? '最晚 ' + hhmm(endMax) + ' 结束，来得及 ' + brief.leave + ' 前离开'
+        : '最晚 ' + hhmm(endMax) + ' 结束，晚于你要的 ' + brief.leave,
+    });
+    if (lm && endMax > lm) log('超过返程时间 ' + brief.leave + '，最晚收工 ' + hhmm(endMax));
+  }
   const sources = [...new Set(dayPlans.flatMap((d) => d.rows.filter((r) => r.type === 'spot' && r.evidenceUrl).map((r) => r.evidenceUrl)))].slice(0, 12);
 
-  return {
+  const result = {
     ok: true,
     brief,
     summary: summary || `${brief.destination} ${brief.days} 天，按 ${brief.pace} 节奏排的。`,
@@ -746,6 +774,36 @@ export async function plan(briefText, chips, onLog = () => {}, opts = {}) {
       takenAt: new Date().toISOString(),
     },
   };
+
+  if (note && chips.prev && typeof chips.prev === 'object') {
+    result.revise = await explainRevise(note, chips.prev, result, opts);
+    if (result.revise && result.revise.text) log('改动：' + result.revise.text);
+  }
+  return result;
+}
+
+async function explainRevise(note, prev, result, opts) {
+  const names = result.days.flatMap((d) => d.rows.filter((r) => r.type === 'spot').map((r) => r.name));
+  const prevNames = Array.isArray(prev.names) ? prev.names : [];
+  const kept = names.filter((n) => prevNames.includes(n));
+  const added = names.filter((n) => !prevNames.includes(n));
+  const removed = prevNames.filter((n) => !names.includes(n));
+  const delta = Math.round((result.per || 0) - (prev.per || 0));
+  const fallback = '保留 ' + (kept.length ? kept.join('、') : '0 个') +
+    (added.length ? '，新增 ' + added.join('、') : '') +
+    (removed.length ? '，去掉 ' + removed.join('、') : '') +
+    '；人均 ' + (delta === 0 ? '不变' : (delta > 0 ? '+' : '') + '¥' + delta);
+  if (!llmReady()) return { text: fallback, kept, added, removed, deltaPer: delta };
+  try {
+    const r = await chatJSON([
+      { role: 'system', content: '你是行程修改说明器。用中文 60 字内说清：保留了什么、加了什么、去掉了什么、人均变化。只输出 JSON：{"text":string,"conflicts":string[]}。不要编造未发生的变化。' },
+      { role: 'user', content: JSON.stringify({ note, prev: { names: prevNames, per: prev.per, days: prev.days }, now: { names, per: result.per, days: result.days.length } }) },
+    ], { temperature: 0.2, signal: AbortSignal.timeout(10000) });
+    const d = (r && r.data) || {};
+    return { text: String(d.text || fallback).slice(0, 80), kept, added, removed, deltaPer: delta, conflicts: (d.conflicts || []).filter(Boolean).slice(0, 3) };
+  } catch (e) {
+    return { text: fallback, kept, added, removed, deltaPer: delta };
+  }
 }
 
 function costPer(dayPlans) {

@@ -1,5 +1,5 @@
 /* 行迹 · 离线缓存：先把壳装进缓存，之后网络优先、失败回缓存 */
-var CACHE = 'xingji-v9-13';
+var CACHE = 'xingji-v9-14';
 var ASSETS = [
   './',
   'index.html',

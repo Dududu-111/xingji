@@ -199,6 +199,14 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
   }
 
   /* ------------------------------------------------------------ 运行 */
+  function planNames(plan) {
+    var out = [];
+    (plan && plan.days || []).forEach(function (d) {
+      (d.rows || []).forEach(function (r) { if (r.type === 'spot') out.push(r.name); });
+    });
+    return out;
+  }
+
   async function run(opts) {
     var rev = !!(opts && opts.revise);
     if (RUN.busy) return;
@@ -207,7 +215,10 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
     if (rev && LAST) {
       brief = LAST.brief;
       baseChips = LAST.chips;
-      chips = Object.assign({}, baseChips, { keep: opts.keep || [], drop: opts.drop || [], note: opts.note || '' });
+      chips = Object.assign({}, baseChips, {
+        keep: opts.keep || [], drop: opts.drop || [], note: opts.note || '',
+        prev: LAST.plan ? { names: planNames(LAST.plan), per: LAST.plan.per || 0, days: (LAST.plan.days || []).length } : null,
+      });
     } else {
       brief = ($('#aiBrief') && $('#aiBrief').value || '').trim();
       if (!brief) { toast('先说说这次想怎么玩'); $('#aiBrief').focus(); return; }
@@ -304,7 +315,9 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
       LAST = { brief: brief, chips: baseChips, plan: result };
       if ($('#aiSide')) $('#aiSide').hidden = false;
       pushMsg('ai', rev
-        ? '改好了：' + result.title + '，人均 ¥' + result.per + '。还不满意就继续点「不要」或再说一句。'
+        ? (result.revise && result.revise.text
+            ? result.revise.text + '（人均 ¥' + result.per + '，不满意继续改）'
+            : '改好了：' + result.title + '，人均 ¥' + result.per + '。还不满意就继续点「不要」或再说一句。')
         : '排好了。哪几个不想要，点行尾的「不要」；也可以直接说想怎么改，比如「别安排爬山，想多看海」。');
       if (PENDING) { qdrop(PENDING); PENDING = null; }
     } catch (e) {
