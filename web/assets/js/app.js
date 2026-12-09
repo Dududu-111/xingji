@@ -39,7 +39,7 @@
     return POI.list.map(function (x, i) {
       return '<div class="poi__item"><div class="poi__b"><b>' + esc(x.name) + '</b>' +
         '<span>' + esc([x.area, x.tag, x.address].filter(Boolean).join(' · ')) + '</span></div>' +
-        '<button class="btn btn--ghost btn--sm" data-act="poi-add" data-i="' + i + '">加入</button></div>';
+        '<button class="btn btn--ghost btn--sm" data-poi-add="' + i + '">加入</button></div>';
     }).join('');
   }
 
@@ -59,6 +59,24 @@
       POI.loading = false; POI.err = '连不上服务，检查网络或稍后再试'; updatePoi();
     });
   }
+
+  /* POI 面板用独立监听，避免和主委托链上其它分支打架 */
+  document.addEventListener('click', function (e) {
+    var tab = e.target.closest('[data-poi-area]');
+    if (tab) { POI.area = tab.getAttribute('data-poi-area') || 'all'; fetchPoi(''); return; }
+    if (e.target.closest('#poiGo')) {
+      var q = (document.getElementById('poiQ').value || '').trim();
+      if (!q && POI.area === 'all') { toast('选一个片区，或输入地点名'); return; }
+      fetchPoi(q); return;
+    }
+    var add = e.target.closest('[data-poi-add]');
+    if (add) {
+      var x = POI.list[Number(add.getAttribute('data-poi-add'))];
+      if (!x) return;
+      var got = S.addPlace({ name: x.name, area: poiArea(x), tag: x.tag || '高德', dur: x.dur || 60, cost: x.cost || 0, indoor: !!x.indoor, food: !!x.food, note: x.address || '' });
+      toast('已加入 ' + got.name, true); render(); return;
+    }
+  }, true);
 
   function updatePoi() {
     var box = document.getElementById('poiList');
@@ -335,7 +353,7 @@
       '<button class="btn btn--ghost btn--sm" data-act="clear">清空</button></div></div>';
 
     var tabs = [['all', '全部'], ['nanao', '南澳'], ['chaozhou', '潮州'], ['shantou', '汕头']].map(function (x) {
-      return '<button type="button" class="fchip" data-act="poi-area" data-v="' + x[0] + '" aria-pressed="' + (POI.area === x[0]) + '">' + x[1] + '</button>';
+      return '<button type="button" class="fchip" data-poi-area="' + x[0] + '" aria-pressed="' + (POI.area === x[0]) + '">' + x[1] + '</button>';
     }).join('');
 
     return '<div class="view">' +
@@ -349,7 +367,7 @@
       '<div class="filters" role="group" aria-label="片区">' + tabs + '</div>' +
       '<div class="poi__row" style="margin-top:12px">' +
       '<input class="input" id="poiQ" value="' + esc(POI.q) + '" placeholder="搜地点名，比如：青澳湾、牌坊街、陈慈黉故居" autocomplete="off">' +
-      '<button class="btn btn--primary btn--sm" data-act="poi-search">搜索</button></div>' +
+      '<button class="btn btn--primary btn--sm" id="poiGo">搜索</button></div>' +
       '</div>' +
       '<div class="poi__list" id="poiList" style="margin-top:14px">' + poiListHTML() + '</div>' +
       '<p class="mono-sm" style="margin-top:22px">行程里 ' + n0 + ' 个地点 · 地点数据来自高德地图</p>' +
