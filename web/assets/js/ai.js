@@ -90,7 +90,7 @@ var NO_SERVER = !!window.XJ_NO_SERVER;   // 纯静态包：明确告诉用户 AI
       API.model = d.model || null;
     } catch (e) {
       API.up = false;
-      API.why = '暂时连不上规划服务，稍后再试一次；自己挑地点排行程不受影响。';
+      API.why = '暂时连不上规划服务。本地请确认已运行 node server/index.mjs；线上稍后再试。自己挑地点排行程不受影响。';
     }
     return API;
   }

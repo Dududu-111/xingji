@@ -186,7 +186,7 @@
       }
       poiPaint();
     }).catch(function () {
-      POI.loading = false; POI.err = '连不上服务，检查网络或稍后再试'; poiPaint();
+      POI.loading = false; POI.err = '连不上服务。本地请确认已运行 node server/index.mjs，并打开 http://127.0.0.1:8787/app.html；线上稍后再试'; poiPaint();
     });
   }
 
