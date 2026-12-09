@@ -23,6 +23,9 @@ const debug = (m) => { if (process.env.XJ_DEBUG) console.error('[planner]', Stri
 const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 const PREF_WORDS = {
   海边: ['海', '湾', '沙滩', '岛', '灯塔'],
+  海滩: ['沙滩', '海滩', '海滨', '湾', '浴场'],
+  商场: ['商场', '广场', '购物', '百货', '万象', '万达', '苏宁', '合胜', '超市', '商城'],
+  购物: ['商场', '广场', '购物', '百货', '万象', '万达', '苏宁', '合胜', '超市', '商城'],
   古迹: ['古', '祠', '寺', '庙', '桥', '府', '老宅', '遗址', '骑楼'],
   美食: ['吃', '餐', '小吃', '牛肉', '海鲜', '粥', '粿'],
   拍照: ['景', '塔', '桥', '日落', '日出', '海滩', '广场'],
@@ -83,6 +86,9 @@ export async function parseBrief(brief, chips = {}, opts = {}) {
   if (!out.days && /半天|半日|一下午|一上午/.test(text)) out.days = 1;
   if (!out.pace) out.pace = /轻松|慢慢|不累|放松|不想走|少走|带爸妈|带父母|老人|小孩|孩子/.test(text) ? '轻松' : /紧凑|赶|多点|特种兵/.test(text) ? '紧凑' : '标准';
   for (const k of Object.keys(PREF_WORDS)) if (text.includes(k) && !out.interests.includes(k)) out.interests.push(k);
+  for (const [a, b] of [['逛街', '商场'], ['购物', '商场'], ['商城', '商场'], ['海滨', '海边'], ['沙滩', '海边'], ['看海', '海边'], ['博物馆', '室内']]) {
+    if (text.includes(a) && !out.interests.includes(b)) out.interests.push(b);
+  }
   if (/自驾|开车/.test(text)) out.transport = '自驾';
   else if (/打车|滴滴|出租/.test(text)) out.transport = '打车';
   else if (/公交|大巴|地铁|班车/.test(text)) out.transport = '公交+步行';
@@ -145,11 +151,23 @@ async function recall(brief, log) {
 
   // (b) 高德 POI（有 key 时把周边再扩一圈，任意城市都能规划）
   if (CONFIG.amapKey && city) {
-    for (const kw of ['景点', '公园', '老街', '古迹']) {
+    const KW = {
+      海边: ['海滩', '海滨', '沙滩'], 海滩: ['海滩', '海滨'],
+      商场: ['商场', '购物中心', '百货'], 购物: ['商场', '购物中心'],
+      美食: ['美食', '海鲜'], 古迹: ['古迹', '古建筑', '寺庙'],
+      自然: ['公园', '湿地', '山'], 室内: ['博物馆', '展览馆'],
+      拍照: ['观景台', '海滨'], 亲子: ['公园', '科技馆'],
+    };
+    const kws = ['景点'];
+    for (const it of brief.interests) for (const k of (KW[it] || [])) if (!kws.includes(k)) kws.push(k);
+    for (const [re, k] of [[/商场|购物|逛街/, '商场'], [/海|沙滩/, '海滩'], [/古城|古镇/, '古城'], [/山/, '山']]) {
+      if (re.test(brief.brief || '') && !kws.includes(k)) kws.push(k);
+    }
+    for (const kw of kws.slice(0, 10)) {
       try {
         const list = await amap.poiSearch(kw, city, 10);
         for (const p of list) {
-          if (center && haversine(center, p) > 45) continue;
+          if (center && haversine(center, p) > (city === '南澳' ? 45 : 20)) continue;
           push({ ...p, dur: 60, cost: 0, indoor: /馆|博物|祠|寺/.test(p.name + p.tag) });
         }
         debug(`高德 POI「${kw}」+${list.length}`);
@@ -160,7 +178,7 @@ async function recall(brief, log) {
       try {
         const list = await amap.poiSearch(kw, city, 8);
         for (const p of list) {
-          if (center && haversine(center, p) > 30) continue;
+          if (center && haversine(center, p) > (city === '南澳' ? 45 : 25)) continue;
           if (pool.has(p.name.replace(/\s+/g, ''))) continue;
           // 连锁快餐先不收，除非本地馆子实在不够（后面 nearestMeal 有兜底）
           if (/肯德基|麦当劳|汉堡王|必胜客|星巴克|瑞幸|华莱士|便利店|小吃店\(/.test(p.name)) continue;
@@ -174,7 +192,7 @@ async function recall(brief, log) {
   let list = [...pool.values()];
   if (center) list = list.filter((p) => haversine(center, p) <= 60);
   // 目标是城市时，优先只留本市区的点（南澳在行政上属汕头，但半天跑不过去）
-  const own = list.filter((p) => p.area === city);
+  const own = list.filter((p) => p.city === city || p.area === city);
   if (own.length >= 4) list = own;
   if (list.length < 3 && !CONFIG.amapKey) {
     const err = new Error(
@@ -184,7 +202,58 @@ async function recall(brief, log) {
     err.code = 'UNKNOWN_DESTINATION';
     throw err;
   }
-  return list.slice(0, 40);
+  const hit = (p) => {
+    const hay = p.name + ' ' + (p.tag || '');
+    return brief.interests.reduce((n, it) => n + ((PREF_WORDS[it] || []).some((w) => hay.includes(w)) ? 1 : 0), 0);
+  };
+  list.sort((a, b) => hit(b) - hit(a));
+  return list.slice(0, 60);
+}
+
+/* 让模型从候选里选点（候选接地，只能选名单内的） */
+async function selectByLLM(brief, cands, log) {
+  if (!llmReady() || !cands.length) return cands;
+  const byId = new Map(cands.map((p) => [p.id, p]));
+  const short = cands.slice(0, 30).map((p) => ({
+    id: p.id, name: p.name, area: p.area || p.city || '', tag: p.tag || '',
+    dur: p.dur || 60, cost: p.cost || 0, food: !!p.food, rating: p.rating || null,
+  }));
+  const sys = '你是行程选点器。只能从 candidates 里选，不得新增或编造地名。' +
+    '规则：1) 用户每个偏好至少选 1 个；2) 同一片区的点位尽量排在一起；' +
+    '3) 每天选点数按节奏：轻松 2 个、标准 3 个、紧凑 4 个；4) mustSee 必须保留，avoid 必须排除；' +
+    '5) 只输出 JSON：{"picks":[{"id":"...","why":"20字内理由","role":"must|optional"}],' +
+    '"dropped":[{"id":"...","why":"..."}],"conflicts":["..."]}';
+  const user = JSON.stringify({
+    destination: brief.destination, days: brief.days, people: brief.people,
+    budget: brief.budget, pace: brief.pace, transport: brief.transport,
+    preferences: brief.interests, mustSee: brief.mustSee, avoid: brief.avoid,
+    candidates: short,
+  });
+  try {
+    const r = await chatJSON([
+      { role: 'system', content: sys },
+      { role: 'user', content: user },
+    ], { temperature: 0.2, signal: AbortSignal.timeout(12000) });
+    const picks = (r && r.data && Array.isArray(r.data.picks)) ? r.data.picks : [];
+    const ok = picks.filter((x) => x && byId.has(x.id));
+    if (!ok.length) { log('选点模型没给出有效结果，按打分选'); return cands; }
+    ok.forEach((x, i) => {
+      const p = byId.get(x.id);
+      p._llmRank = i;
+      if (x.why && !p.why) p.why = String(x.why).slice(0, 40);
+      p.role = x.role === 'must' ? 'must' : 'optional';
+    });
+    const rest = cands.filter((p) => p._llmRank === undefined);
+    const out = [...ok.map((x) => byId.get(x.id)), ...rest];
+    const names = ok.slice(0, 4).map((x) => byId.get(x.id).name).join('、');
+    log('模型从 ' + short.length + ' 个候选里选了 ' + ok.length + ' 个：' + names + (ok.length > 4 ? ' 等' : ''));
+    const conflicts = ((r.data && r.data.conflicts) || []).filter(Boolean).slice(0, 3);
+    if (conflicts.length) log('取舍：' + conflicts.join('；'));
+    return out;
+  } catch (e) {
+    log('选点模型没返回（' + (e.message || '超时') + '），按打分选');
+    return cands;
+  }
 }
 
 /* ---------------------------------------------------------------- 3. 补证据 */
@@ -500,6 +569,9 @@ export async function plan(briefText, chips, onLog = () => {}, opts = {}) {
       log(`按你的要求去掉 ${dropIds.size} 个，保留 ${kept.length} 个地点`);
     }
   }
+  log('候选 ' + cands.length + ' 个');
+  checkpoint();
+  if (!(keepIds.size && !wantsMore)) cands = await selectByLLM(brief, cands, log);
   checkpoint();
   cands = await enrich(cands, log);
   checkpoint();
@@ -507,7 +579,7 @@ export async function plan(briefText, chips, onLog = () => {}, opts = {}) {
   const perDay = PACE[brief.pace] || 3;
   const kinds = metas.map((m) => (m.weather ? m.weather.kind : 'sun'));
   const scored = cands.map((p) => ({ ...p, _score: scoreOf(p, brief, kinds) }))
-    .sort((a, b) => (keepIds.has(b.id) ? 1 : 0) - (keepIds.has(a.id) ? 1 : 0) || b._score - a._score);
+    .sort((a, b) => (keepIds.has(b.id) ? 1 : 0) - (keepIds.has(a.id) ? 1 : 0) || (a._llmRank === undefined ? 99 : a._llmRank) - (b._llmRank === undefined ? 99 : b._llmRank) || b._score - a._score);
 
   const home = ['汕头', '南澳', '潮州'].includes(brief.destination);
   const origin = home
@@ -518,6 +590,7 @@ export async function plan(briefText, chips, onLog = () => {}, opts = {}) {
   const want = perDay * brief.days + (brief.days > 1 ? 1 : 0);
   const sights = scored.filter((p) => !p.food).slice(0, want);
   const meals = scored.filter((p) => p.food);
+  const pickedMeals = scored.filter((p) => p.food && p._llmRank !== undefined);
   if (!sights.length) {
     const e = new Error('这个目的地没有可排的景点数据。配高德 Key 可以扩大候选范围。');
     e.code = 'NO_CANDIDATES';
@@ -548,7 +621,9 @@ export async function plan(briefText, chips, onLog = () => {}, opts = {}) {
     cursor += n;
     if (!chunk.length) break;
     const mid = chunk[Math.floor(chunk.length / 2)];
-    const meal = nearestMeal(mid, meals, usedMeals) || {
+    const chosen = pickedMeals.find((p) => !usedMeals.has(p.id) && haversine(mid, p) <= 8) ||
+      nearestMeal(mid, meals, usedMeals);
+    const meal = chosen || {
       id: 'meal-' + d, name: '就近吃一顿', dur: 50, cost: MEAL, food: true, estimate: true,
       lon: mid.lon, lat: mid.lat, why: '这一天附近没有明确餐馆，按人均 ' + money(MEAL) + ' 估算',
       tag: '估算·午饭', source: '', indoor: true,
