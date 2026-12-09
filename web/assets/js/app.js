@@ -21,6 +21,33 @@
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
   }
 
+  /* 高德 POI 搜索：结果只存在内存，刷新就没了 */
+  var API_BASE = (window.XJ_API_BASE || '').replace(/\/$/, '');
+  var POI = { q: '', list: [], loading: false, err: '' };
+
+  function poiArea(x) {
+    var s = (x.area || '') + (x.address || '') + (x.name || '');
+    if (/南澳/.test(s)) return 'nanao';
+    if ((x.city || '').indexOf('潮州') >= 0 || /湘桥|潮安|枫溪|饶平/.test(s)) return 'chaozhou';
+    return 'shantou';
+  }
+
+  function poiListHTML() {
+    if (POI.loading) return '<p class="poi__tip">正在搜高德…</p>';
+    if (POI.err) return '<p class="poi__tip poi__tip--bad">' + esc(POI.err) + '</p>';
+    if (!POI.list.length) return '<p class="poi__tip">' + (POI.q ? '没搜到，换个说法试试。' : '搜到的地点会出现在这里，加进来就能排。') + '</p>';
+    return POI.list.map(function (x, i) {
+      return '<div class="poi__item"><div class="poi__b"><b>' + esc(x.name) + '</b>' +
+        '<span>' + esc([x.area, x.tag, x.address].filter(Boolean).join(' · ')) + '</span></div>' +
+        '<button class="btn btn--ghost btn--sm" data-act="poi-add" data-i="' + i + '">加入</button></div>';
+    }).join('');
+  }
+
+  function updatePoi() {
+    var box = document.getElementById('poiList');
+    if (box) box.innerHTML = poiListHTML();
+  }
+
   /* 分享进来的行程：只读预览，不碰本地数据 */
   var lastShareHash = '';
   var SHARE = (function(){var x=S.readShare(); return x && x.broken ? null : x;})();
@@ -333,6 +360,11 @@
       '</div>' +
       '<div class="quick__wrap" id="quickWrap">' + chips + '</div>' +
       '<p class="mono-sm quick__none" id="quickNone" hidden>没有符合条件的地点。</p></div>' +
+      '<div class="poi">' +
+      '<div class="poi__h"><b>本地 ' + allPlaces().length + ' 个不够，搜高德</b><span>限定潮汕范围；搜到就加进计划，和你自己加的地点一样</span></div>' +
+      '<div class="poi__row"><input class="input" id="poiQ" value="' + esc(POI.q) + '" placeholder="比如：陈慈黉故居、龙湖古寨、后宅菜市场" autocomplete="off">' +
+      '<button class="btn btn--primary btn--sm" data-act="poi-search">搜索</button></div>' +
+      '<div class="poi__list" id="poiList">' + poiListHTML() + '</div></div>' +
       '<p class="mono-sm" style="margin-top:22px">' + allPlaces().length + ' 个地点 · 3 个地方 · 10 条车程</p>' +
       '</div>';
   }
@@ -502,6 +534,8 @@
 
     var acts = readOnly ? '' :
       '<div class="pagehead__acts">' +
+      '<a class="btn btn--ghost btn--sm" href="#/trips">退出</a>' +
+      '<button class="btn btn--ghost btn--sm" data-act="del-trip" data-id="' + esc(t ? t.id : '') + '">删除</button>' +
       '<button class="btn btn--ghost btn--sm" data-act="edit-name">改名</button>' +
       '<button class="btn btn--ghost btn--sm" data-act="share">分享</button>' +
       '<a class="btn btn--ghost btn--sm" href="#/export">导出</a>' +
@@ -1261,9 +1295,33 @@ var lastRoute = '';
       S.open(v); go('#/trip'); render();
     } else if (what === 'dup-trip') {
       S.duplicate(v); toast('已复制一份'); go('#/trips'); render();
+    } else if (what === 'poi-search') {
+      var q = (document.getElementById('poiQ').value || '').trim();
+      if (!q) { toast('想搜什么地点？'); return; }
+      POI.q = q; POI.list = []; POI.err = ''; POI.loading = true; updatePoi();
+      fetch(API_BASE + '/api/poi?q=' + encodeURIComponent(q)).then(function (r) {
+        return r.json().then(function (j) { return { ok: r.ok, j: j }; });
+      }).then(function (o) {
+        POI.loading = false;
+        if (!o.ok) POI.err = (o.j && o.j.error) || '搜索失败，稍后再试';
+        else POI.list = (o.j && o.j.list) || [];
+        updatePoi();
+      }).catch(function () {
+        POI.loading = false; POI.err = '连不上服务，检查网络或稍后再试'; updatePoi();
+      });
+    } else if (what === 'poi-add') {
+      var pi = Number(act.getAttribute('data-i'));
+      var px = POI.list[pi];
+      if (!px) return;
+      var added = S.addPlace({ name: px.name, area: poiArea(px), tag: px.tag || '高德', dur: px.dur || 60, cost: px.cost || 0, indoor: !!px.indoor, food: !!px.food, note: px.address || '' });
+      toast('已加入 ' + added.name, true); render();
     } else if (what === 'del-trip') {
+      var tid = act.getAttribute('data-id') || v;
+      if (!tid) return;
       if (!window.confirm('删除这份行程？删除后可以在提示条里撤销。')) return;
-      snapshot(); S.removeTrip(v); toast('已删除', true); render();
+      snapshot(); S.removeTrip(tid); toast('已删除', true);
+      if (/#\/(trip|day)\b/.test(location.hash)) go('#/trips');
+      else render();
     } else if (what === 'adopt') {
       if (!SHARE) return;
       S.adoptShare(SHARE);
